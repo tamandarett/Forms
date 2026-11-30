@@ -70,6 +70,19 @@ export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
 
   const userInput = document.getElementById('header-user-input');
   if (userInput) {
+    userInput.addEventListener('input', () => {
+      const val = userInput.value.trim();
+      if (val) {
+        saveResponsible(val);
+        if (typeof onSettingsUpdated === 'function') onSettingsUpdated();
+      }
+    });
+    userInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        userInput.blur();
+      }
+    });
     userInput.addEventListener('change', () => {
       const val = userInput.value.trim();
       if (val) {
@@ -297,9 +310,23 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
     }
   };
 
+  function onKeyDown(e) {
+    if (e.key === 'Escape' && !mandatory) {
+      close();
+    }
+  }
+
   function close() {
+    document.removeEventListener('keydown', onKeyDown);
     backdrop.classList.add('hidden');
   }
+
+  document.addEventListener('keydown', onKeyDown);
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop && !mandatory) {
+      close();
+    }
+  };
 
   btnClose.onclick = close;
   btnCancel.onclick = close;

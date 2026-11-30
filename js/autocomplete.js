@@ -1,19 +1,28 @@
 /**
  * Componente reutilizável de Autocomplete para preenchimento inteligente
+ * Usa posicionamento fixed no body para não ser cortado por tabelas com overflow-x: auto.
  */
 
 export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, onSelect }) {
   if (!inputEl) return;
 
-  // Garante que o pai tenha position relative para posicionar o dropdown
-  const parent = inputEl.parentElement;
-  if (parent && getComputedStyle(parent).position === 'static') {
-    parent.style.position = 'relative';
-  }
-
   let listEl = null;
   let currentItems = [];
   let activeIndex = -1;
+
+  function positionList() {
+    if (!listEl || !document.body.contains(inputEl)) {
+      close();
+      return;
+    }
+    const rect = inputEl.getBoundingClientRect();
+    listEl.style.position = 'fixed';
+    listEl.style.left = `${rect.left}px`;
+    listEl.style.top = `${rect.bottom + 4}px`;
+    listEl.style.width = `${Math.max(rect.width, 220)}px`;
+    listEl.style.right = 'auto';
+    listEl.style.marginTop = '0';
+  }
 
   function close() {
     if (listEl) {
@@ -21,6 +30,8 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
       listEl = null;
     }
     activeIndex = -1;
+    window.removeEventListener('scroll', positionList, true);
+    window.removeEventListener('resize', positionList);
   }
 
   function selectIndex(idx) {
@@ -42,10 +53,13 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
 
     if (!listEl) {
       listEl = document.createElement('div');
-      listEl.className = 'autocomplete-list';
-      parent.appendChild(listEl);
+      listEl.className = 'autocomplete-list no-print';
+      document.body.appendChild(listEl);
+      window.addEventListener('scroll', positionList, true);
+      window.addEventListener('resize', positionList);
     }
 
+    positionList();
     listEl.innerHTML = '';
     activeIndex = -1;
 
@@ -84,7 +98,7 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
   inputEl.addEventListener('focus', render);
   inputEl.addEventListener('input', render);
   inputEl.addEventListener('blur', () => {
-    setTimeout(close, 140);
+    setTimeout(close, 150);
   });
 
   inputEl.addEventListener('keydown', (e) => {

@@ -1,6 +1,7 @@
 /**
- * Exportação de PDF e salvamento em pasta local via File System Access API + IndexedDB
- * Com fallback automático para download convencional em navegadores sem suporte.
+ * Exportação de PDF (html2canvas 1.4.1 + jsPDF 2.5.2 locais)
+ * e salvamento em pasta local via File System Access API + IndexedDB,
+ * com fallback automático para download convencional em navegadores sem suporte.
  */
 
 import { showToast } from './utils.js';
@@ -100,19 +101,40 @@ async function waitForImages(root) {
         try {
           await img.decode();
         } catch {
-          // ignora erro de decode se imagem já carregou
+          // ignora erro de decode caso já decodificado
         }
       }
     })
   );
 }
 
-export async function generatePdfBlob(element, filename) {
-  if (typeof window.html2pdf !== 'function') {
-    throw new Error('Biblioteca de PDF não carregada.');
+/**
+ * Coleta coordenadas Y (em px relativos ao stage) onde é seguro quebrar página
+ */
+function collectSafeBreakPoints(stage) {
+  const stageRect = stage.getBoundingClientRect();
+  const selectors = 'tr, .faxina-receipt, .doc-grid, .doc-manual-footer, .doc-signature-row, .doc-stamp-footer';
+  const points = new Set();
+  stage.querySelectorAll(selectors).forEach((el) => {
+    const r = el.getBoundingClientRect();
+    const bottomY = Math.round(r.bottom - stageRect.top);
+    if (bottomY > 0) points.add(bottomY);
+  });
+  return Array.from(points).sort((a, b) => a - b);
+}
+
+export async function generatePdfBlob(element) {
+  const html2canvasFn = window.html2canvas;
+  const JsPDFClass = window.jspdf && window.jspdf.jsPDF;
+
+  if (typeof html2canvasFn !== 'function' || typeof JsPDFClass !== 'function') {
+    throw new Error('Bibliotecas locais de geração de PDF não carregadas.');
   }
 
-  // Cria overlay + clone posicionado em (0,0) para evitar PDF em branco por scroll/overflow/display:none
+  const PAGE_W_PX = 794;   // 210mm @ 96dpi
+  const PAGE_H_PX = 1122;  // 297mm @ 96dpi
+  const SCALE = 2;
+
   const overlay = document.createElement('div');
   overlay.className = 'no-print';
   overlay.style.cssText =
@@ -120,36 +142,120 @@ export async function generatePdfBlob(element, filename) {
   overlay.innerHTML =
     '<div style="background:#fff; padding:16px 24px; border-radius:10px; font-weight:600; color:#2D3748; box-shadow:0 10px 25px rgba(0,0,0,0.15);">Gerando PDF...</div>';
 
+  // Stage em position:absolute fora do viewport (em fluxo normal de bloco, sem position:fixed)
   const stage = document.createElement('div');
   stage.className = 'no-print';
-  stage.style.cssText =
-    'position:fixed; top:0; left:0; width:194mm; background:#FFFFFF; color:#1A202C; padding:0; margin:0; z-index:99997; pointer-events:none;';
+  stage.style.cssText = [
+    'position:absolute',
+    'left:-10000px',
+    'top:0',
+    `width:${PAGE_W_PX}px`,
+    `min-height:${PAGE_H_PX}px`,
+    'padding:38px 42px',
+    'box-sizing:border-box',
+    'background:#FFFFFF',
+    'color:#1A202C',
+    'display:flex',
+    'flex-direction:column',
+  ].join(';');
   stage.innerHTML = element.innerHTML;
 
   document.body.appendChild(stage);
   document.body.appendChild(overlay);
 
   try {
+    if (document.fonts && document.fonts.ready) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // ignore
+      }
+    }
     await waitForImages(stage);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    const opt = {
-      margin: [8, 8, 8, 8],
-      filename,
-      image: { type: 'jpeg', quality: 0.96 },
-      html2canvas: {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#FFFFFF',
-        scrollX: 0,
-        scrollY: 0,
-      },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['css', 'legacy'] },
-    };
+    const totalHeightPx = Math.max(stage.scrollHeight, PAGE_H_PX);
+    const safeBreaks = collectSafeBreakPoints(stage);
 
-    return await window.html2pdf().set(opt).from(stage).outputPdf('blob');
+    const canvas = await html2canvasFn(stage, {
+      scale: SCALE,
+      useCORS: true,
+      logging: false,
+      backgroundColor: '#FFFFFF',
+      width: PAGE_W_PX,
+      height: totalHeightPx,
+      windowWidth: 1120,
+    });
+
+    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+      throw new Error('Canvas de PDF vazio.');
+    }
+
+    const pdf = new JsPDFClass({
+      unit: 'mm',
+      format: 'a4',
+      orientation: 'portrait',
+      compress: true,
+    });
+
+    // Caso caiba em 1 única página A4 (com 8px de tolerância)
+    if (totalHeightPx <= PAGE_H_PX + 8) {
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+      return pdf.output('blob');
+    }
+
+    // Múltiplas páginas: fatiamento respeitando quebras seguras de linha
+    const MARGIN_V_MM = 10;
+    const USABLE_H_MM = 297 - MARGIN_V_MM * 2;
+    const PX_PER_MM = PAGE_W_PX / 210;
+    const maxSlicePx = Math.floor(USABLE_H_MM * PX_PER_MM);
+
+    let yOffsetPx = 0;
+    let pageIndex = 0;
+
+    while (yOffsetPx < totalHeightPx - 4) {
+      let targetEndPx = Math.min(yOffsetPx + maxSlicePx, totalHeightPx);
+
+      if (targetEndPx < totalHeightPx) {
+        // Procura o maior ponto de quebra seguro entre 60% e 100% da altura útil
+        const minAcceptPx = yOffsetPx + Math.floor(maxSlicePx * 0.6);
+        const candidates = safeBreaks.filter((p) => p > minAcceptPx && p <= targetEndPx);
+        if (candidates.length > 0) {
+          targetEndPx = candidates[candidates.length - 1] + 2;
+        }
+      }
+
+      const sliceHeightPx = targetEndPx - yOffsetPx;
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width = canvas.width;
+      sliceCanvas.height = Math.round(sliceHeightPx * SCALE);
+
+      const ctx = sliceCanvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+      ctx.drawImage(
+        canvas,
+        0,
+        Math.round(yOffsetPx * SCALE),
+        canvas.width,
+        sliceCanvas.height,
+        0,
+        0,
+        sliceCanvas.width,
+        sliceCanvas.height
+      );
+
+      if (pageIndex > 0) pdf.addPage();
+      const sliceMm = sliceHeightPx / PX_PER_MM;
+      const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.95);
+      pdf.addImage(sliceImg, 'JPEG', 0, MARGIN_V_MM, 210, sliceMm);
+
+      yOffsetPx = targetEndPx;
+      pageIndex += 1;
+    }
+
+    return pdf.output('blob');
   } finally {
     overlay.remove();
     stage.remove();
@@ -169,13 +275,12 @@ export function triggerDownloadBlob(blob, filename) {
 
 /**
  * Gera PDF, salva na pasta configurada (ou faz download) e opcionalmente abre impressão.
- * Retorna { savedToFolder: boolean, folderName?: string, downloaded: boolean }
  */
 export async function exportPdfDocument(element, filename, { openPrint = true } = {}) {
-  let result = { savedToFolder: false, downloaded: false, pdfGenerated: false };
+  const result = { savedToFolder: false, downloaded: false, pdfGenerated: false };
 
   try {
-    const blob = await generatePdfBlob(element, filename);
+    const blob = await generatePdfBlob(element);
     result.pdfGenerated = true;
 
     const dirHandle = await getSavedDirectoryHandle();
@@ -202,8 +307,8 @@ export async function exportPdfDocument(element, filename, { openPrint = true } 
       showToast(`PDF baixado: ${filename}`, 'success');
     }
   } catch (err) {
-    console.warn('Erro ao gerar PDF automaticamente:', err);
-    showToast('Não foi possível gerar o arquivo PDF automaticamente. Você pode usar "Salvar como PDF" na janela de impressão.', 'info');
+    console.error('Erro ao gerar PDF automaticamente:', err);
+    showToast('Não foi possível gerar o arquivo PDF automaticamente. Você pode usar "Salvar como PDF" na janela de impressão.', 'error');
   }
 
   if (openPrint) {

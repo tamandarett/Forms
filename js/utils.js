@@ -232,8 +232,24 @@ export function attachCurrencyMask(inputEl, onChange = null) {
     inputEl.value = num > 0 ? formatCurrency(num) : '';
   }
 
+  const moveCaretToEnd = () => {
+    try {
+      const len = inputEl.value.length;
+      inputEl.setSelectionRange(len, len);
+    } catch {
+      // ignora inputs que não suportam selectionRange
+    }
+  };
+
+  inputEl.addEventListener('focus', () => {
+    setTimeout(moveCaretToEnd, 0);
+  });
+
+  inputEl.addEventListener('click', moveCaretToEnd);
+
   inputEl.addEventListener('input', () => {
     inputEl.value = maskCurrencyValue(inputEl.value);
+    moveCaretToEnd();
     if (typeof onChange === 'function') onChange();
   });
 }

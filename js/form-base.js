@@ -90,8 +90,16 @@ export function initFormPage({
   }
 
   function refreshPreview() {
-    printDocEl.innerHTML = renderDocument(getActiveStore(), getActiveResponsible());
+    const store = getActiveStore();
+    if (!store) return;
+    printDocEl.innerHTML = renderDocument(store, getActiveResponsible());
   }
+
+  window.addEventListener('beforeprint', () => {
+    if (getActiveStore()) {
+      refreshPreview();
+    }
+  });
 
   if (btnPreview) {
     btnPreview.addEventListener('click', () => {
