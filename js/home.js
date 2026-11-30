@@ -18,9 +18,14 @@ function updateStoreSubtitle() {
   const el = document.getElementById('home-store-info');
   if (!el) return;
   const store = getActiveStore();
-  el.textContent = store
-    ? `Unidade ativa: ${store.fullName}. Selecione o documento abaixo para preencher, gerar PDF e imprimir.`
-    : 'Selecione o documento abaixo para preencher, gerar PDF e imprimir.';
+  if (store) {
+    el.innerHTML = `
+      <span class="home-store-line">Unidade ativa: <strong class="active-store-highlight">${escapeHtml(store.fullName)}</strong></span>
+      <span class="home-store-sub">Selecione o documento abaixo para preencher, gerar PDF e imprimir.</span>
+    `;
+  } else {
+    el.innerHTML = `<span class="home-store-sub">Selecione o documento abaixo para preencher, gerar PDF e imprimir.</span>`;
+  }
 }
 
 initShell({

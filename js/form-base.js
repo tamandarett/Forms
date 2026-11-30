@@ -2,7 +2,7 @@
  * Helpers compartilhados pelas páginas de formulários (evita duplicação de lógica)
  */
 
-import { initShell, getActiveStore, getActiveResponsible, openSettingsModal } from './shell.js';
+import { initShell, getActiveStore, getActiveResponsible, getActiveCopies, openSettingsModal } from './shell.js';
 import { exportPdfDocument } from './pdf-export.js';
 import { escapeHtml, formatStamp, showToast, showConfirmModal } from './utils.js';
 
@@ -75,6 +75,28 @@ export function initFormPage({
   const btnReprint = document.getElementById('btn-reprint');
   const btnRedownload = document.getElementById('btn-redownload');
 
+  // Injeta seletor individual de cópias (1 ou 2) na barra de ações
+  let copiesSelect = document.getElementById('form-copies-select');
+  if (!copiesSelect && btnPreview && btnPreview.parentElement) {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:6px; font-size:0.85rem;';
+    wrap.innerHTML = `
+      <label for="form-copies-select" style="font-weight:600; color:var(--color-text-secondary);">Cópias:</label>
+      <select id="form-copies-select" class="select" style="width:auto; padding:7px 10px; font-size:0.85rem;">
+        <option value="1">1 cópia</option>
+        <option value="2">2 cópias</option>
+      </select>
+    `;
+    btnPreview.parentElement.insertBefore(wrap, btnPreview);
+    copiesSelect = wrap.querySelector('#form-copies-select');
+    copiesSelect.value = String(getActiveCopies());
+    copiesSelect.addEventListener('change', () => {
+      if (!previewWrapper.classList.contains('hidden')) {
+        refreshPreview();
+      }
+    });
+  }
+
   function ensureReady() {
     if (!getActiveStore() || !getActiveResponsible()) {
       showToast('Configure a loja e o responsável antes de continuar.', 'error');
@@ -92,7 +114,20 @@ export function initFormPage({
   function refreshPreview() {
     const store = getActiveStore();
     if (!store) return;
-    printDocEl.innerHTML = renderDocument(store, getActiveResponsible());
+    const singleHtml = renderDocument(store, getActiveResponsible());
+    const copies = copiesSelect ? Number(copiesSelect.value) : getActiveCopies();
+
+    if (copies === 2) {
+      printDocEl.innerHTML = `
+        <div class="doc-two-copies">
+          <div class="doc-copy-item">${singleHtml}</div>
+          <div class="doc-cut-divider"></div>
+          <div class="doc-copy-item">${singleHtml}</div>
+        </div>
+      `;
+    } else {
+      printDocEl.innerHTML = singleHtml;
+    }
   }
 
   window.addEventListener('beforeprint', () => {

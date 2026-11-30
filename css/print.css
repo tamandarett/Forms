@@ -294,6 +294,79 @@
   letter-spacing: 0.02em;
 }
 
+/* Modo 2 cópias na mesma página */
+.doc-two-copies {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.doc-copy-item {
+  display: flex;
+  flex-direction: column;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.doc-cut-divider {
+  border-top: 1.5px dashed #94A3B8;
+  margin: 10px 0;
+  height: 0;
+}
+
+.doc-two-copies .doc-header {
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.doc-two-copies .doc-header-logo img {
+  height: 26px;
+}
+
+.doc-two-copies .doc-header-title {
+  font-size: 12pt;
+}
+
+.doc-two-copies .doc-grid {
+  margin-bottom: 6px;
+}
+
+.doc-two-copies .doc-grid th,
+.doc-two-copies .doc-grid td {
+  padding: 4px 8px;
+}
+
+.doc-two-copies .doc-grid td {
+  font-size: 9.5pt;
+}
+
+.doc-two-copies .doc-value-highlight,
+.doc-two-copies .doc-pix-highlight {
+  font-size: 10.5pt !important;
+}
+
+.doc-two-copies .doc-table {
+  margin-bottom: 6px;
+  font-size: 8.5pt;
+}
+
+.doc-two-copies .doc-table th,
+.doc-two-copies .doc-table td {
+  padding: 4px 6px;
+}
+
+.doc-two-copies .doc-signature-row {
+  margin-top: 10px;
+}
+
+.doc-two-copies .doc-signature-line {
+  margin-top: 18px;
+}
+
+.doc-two-copies .doc-stamp-footer {
+  padding-top: 4px;
+}
+
 /* ==========================================================================
    Regras de Impressão
    ========================================================================== */

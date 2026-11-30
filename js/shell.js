@@ -11,6 +11,10 @@ import {
   saveStoreId,
   getSavedResponsible,
   saveResponsible,
+  getSavedCopies,
+  saveCopies,
+  hasSeenGuide,
+  markGuideSeen,
   getAllSuggestions,
   removeSupplier,
   removeMaterial,
@@ -23,6 +27,7 @@ import {
   pickAndSaveDirectory,
   clearSavedDirectoryHandle,
 } from './pdf-export.js';
+import { attachAutocomplete } from './autocomplete.js';
 import { escapeHtml, showToast, showConfirmModal } from './utils.js';
 
 export function getActiveStore() {
@@ -32,6 +37,10 @@ export function getActiveStore() {
 
 export function getActiveResponsible() {
   return getSavedResponsible();
+}
+
+export function getActiveCopies() {
+  return getSavedCopies();
 }
 
 export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
@@ -70,6 +79,18 @@ export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
 
   const userInput = document.getElementById('header-user-input');
   if (userInput) {
+    attachAutocomplete(userInput, {
+      getItems: () => getAllSuggestions().responsibles,
+      filterItem: (item, q) => item.toLowerCase().includes(q),
+      renderItem: (item) => ({ title: item }),
+      onSelect: (item) => {
+        userInput.value = item;
+        saveResponsible(item);
+        showToast(`Usuário alterado para ${item.toUpperCase()}`, 'info');
+        if (typeof onSettingsUpdated === 'function') onSettingsUpdated();
+      },
+    });
+
     userInput.addEventListener('input', () => {
       const val = userInput.value.trim();
       if (val) {
@@ -103,6 +124,8 @@ export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
   // Primeiro acesso: se não houver loja ou responsável cadastrado, abre modal obrigatório
   if (!getActiveStore() || !getActiveResponsible()) {
     openSettingsModal({ mandatory: true, onSaved: onSettingsUpdated });
+  } else if (!hasSeenGuide()) {
+    openGuideModal();
   }
 }
 
@@ -151,6 +174,15 @@ function ensureSettingsModal() {
           <span class="field-hint">Aparece no carimbo discreto do rodapé de todos os documentos (ex.: 30/11/26, 08:44, JUNIOR).</span>
         </div>
 
+        <div class="field">
+          <label for="cfg-copies">Quantidade de cópias padrão na impressão</label>
+          <select id="cfg-copies" class="select">
+            <option value="1">1 cópia</option>
+            <option value="2">2 cópias (na mesma folha quando couber)</option>
+          </select>
+          <span class="field-hint">Você também pode alterar entre 1 ou 2 cópias individualmente em cada formulário.</span>
+        </div>
+
         <div class="field" id="cfg-folder-section">
           <label>Pasta padrão para salvar PDFs</label>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -178,9 +210,12 @@ function ensureSettingsModal() {
           <div id="cfg-sug-list" class="saved-list"></div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" id="settings-btn-cancel">Cancelar</button>
-        <button type="button" class="btn btn-primary" id="settings-btn-save">Salvar configurações</button>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="btn btn-ghost btn-sm" id="settings-btn-guide">Ver guia rápido</button>
+        <div style="display:flex; gap:10px;">
+          <button type="button" class="btn btn-secondary" id="settings-btn-cancel">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="settings-btn-save">Salvar configurações</button>
+        </div>
       </div>
     </div>
   `;
@@ -193,8 +228,10 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
   const btnClose = document.getElementById('settings-btn-close');
   const btnCancel = document.getElementById('settings-btn-cancel');
   const btnSave = document.getElementById('settings-btn-save');
+  const btnGuide = document.getElementById('settings-btn-guide');
   const storeSelect = document.getElementById('cfg-store');
   const respInput = document.getElementById('cfg-responsible');
+  const copiesSelect = document.getElementById('cfg-copies');
   const folderSection = document.getElementById('cfg-folder-section');
   const sugSection = document.getElementById('cfg-suggestions-section');
   const folderStatus = document.getElementById('cfg-folder-status');
@@ -206,10 +243,12 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
 
   storeSelect.value = getSavedStoreId();
   respInput.value = getSavedResponsible();
+  if (copiesSelect) copiesSelect.value = String(getSavedCopies());
 
   welcomeBanner.classList.toggle('hidden', !mandatory);
   btnClose.classList.toggle('hidden', mandatory);
   btnCancel.classList.toggle('hidden', mandatory);
+  if (btnGuide) btnGuide.classList.toggle('hidden', mandatory);
   if (folderSection) folderSection.classList.toggle('hidden', mandatory);
   if (sugSection) sugSection.classList.toggle('hidden', mandatory);
 
@@ -330,10 +369,17 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
 
   btnClose.onclick = close;
   btnCancel.onclick = close;
+  if (btnGuide) {
+    btnGuide.onclick = () => {
+      close();
+      openGuideModal();
+    };
+  }
 
   btnSave.onclick = () => {
     const storeId = storeSelect.value;
     const responsible = respInput.value.trim();
+    const copies = copiesSelect ? Number(copiesSelect.value) : 1;
 
     storeSelect.classList.toggle('is-invalid', !storeId);
     respInput.classList.toggle('is-invalid', !responsible);
@@ -345,11 +391,82 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
 
     saveStoreId(storeId);
     saveResponsible(responsible);
+    saveCopies(copies);
     updateHeaderLabel();
     close();
     showToast('Configurações salvas!', 'success');
     if (typeof onSaved === 'function') onSaved();
+
+    if (!hasSeenGuide()) {
+      openGuideModal();
+    }
   };
 
   backdrop.classList.remove('hidden');
+}
+
+export function openGuideModal() {
+  const existing = document.getElementById('guide-modal-backdrop');
+  if (existing) existing.remove();
+
+  const backdrop = document.createElement('div');
+  backdrop.id = 'guide-modal-backdrop';
+  backdrop.className = 'modal-backdrop no-print';
+  backdrop.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" style="max-width:520px;">
+      <div class="modal-header">
+        <h3>Guia Rápido de Uso</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="guide-btn-close">Fechar</button>
+      </div>
+      <div class="modal-body" style="gap:14px;">
+        <p style="margin:0; font-size:0.9rem; color:var(--color-text-secondary);">
+          Veja como aproveitar os recursos da Central de Formulários:
+        </p>
+
+        <div class="info-banner" style="flex-direction:column; gap:4px;">
+          <strong>1. Pasta padrão para salvar PDFs</strong>
+          <span style="font-size:0.84rem; color:var(--color-text-secondary);">
+            Clique no botão da sua loja (com o ícone de engrenagem) no topo e escolha uma pasta do computador uma única vez.
+          </span>
+        </div>
+
+        <div class="info-banner" style="flex-direction:column; gap:4px;">
+          <strong>2. Salvamento automático ao imprimir</strong>
+          <span style="font-size:0.84rem; color:var(--color-text-secondary);">
+            Ao clicar em <strong>Finalizar e Imprimir</strong>, o PDF é gerado e salvo automaticamente na pasta escolhida (ou baixado no navegador) antes de abrir a impressão.
+          </span>
+        </div>
+
+        <div class="info-banner" style="flex-direction:column; gap:4px;">
+          <strong>3. Preenchimento inteligente (Autocomplete)</strong>
+          <span style="font-size:0.84rem; color:var(--color-text-secondary);">
+            Fornecedores, códigos de materiais e nomes ficam salvos no computador. Ao digitar a primeira letra, as sugestões aparecem. Se algo for salvo errado, você pode apagar em <strong>Configurações &gt; Dados salvos</strong>.
+          </span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="guide-btn-ok">Entendi, começar</button>
+      </div>
+    </div>
+  `;
+
+  function closeGuide() {
+    markGuideSeen();
+    document.removeEventListener('keydown', onKey);
+    backdrop.remove();
+  }
+
+  function onKey(e) {
+    if (e.key === 'Escape') closeGuide();
+  }
+
+  document.addEventListener('keydown', onKey);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeGuide();
+  });
+  backdrop.querySelector('#guide-btn-close').addEventListener('click', closeGuide);
+  backdrop.querySelector('#guide-btn-ok').addEventListener('click', closeGuide);
+
+  document.body.appendChild(backdrop);
+  backdrop.querySelector('#guide-btn-ok').focus();
 }

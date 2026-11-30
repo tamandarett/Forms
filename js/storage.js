@@ -9,6 +9,8 @@
 const KEYS = {
   STORE_ID: 'tt_store_id',
   RESPONSIBLE: 'tt_responsible_name',
+  COPIES: 'tt_print_copies',
+  GUIDE_SEEN: 'tt_onboarding_seen',
   SUGGESTIONS: 'tt_suggestions_v1',
   DRAFT_PREFIX: 'tt_draft_',
 };
@@ -65,6 +67,23 @@ export function saveResponsible(name) {
   const clean = String(name || '').trim();
   safeSet(KEYS.RESPONSIBLE, clean);
   if (clean) addSimpleSuggestion('responsibles', clean);
+}
+
+export function getSavedCopies() {
+  const raw = safeGet(KEYS.COPIES);
+  return raw === '2' ? 2 : 1;
+}
+
+export function saveCopies(count) {
+  safeSet(KEYS.COPIES, Number(count) === 2 ? '2' : '1');
+}
+
+export function hasSeenGuide() {
+  return safeGet(KEYS.GUIDE_SEEN) === '1';
+}
+
+export function markGuideSeen() {
+  safeSet(KEYS.GUIDE_SEEN, '1');
 }
 
 export function getAllSuggestions() {

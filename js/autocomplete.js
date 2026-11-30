@@ -43,6 +43,10 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
 
   function render() {
     const query = inputEl.value.trim().toLowerCase();
+    if (!query) {
+      close();
+      return;
+    }
     const all = getItems() || [];
     currentItems = all.filter((item) => filterItem(item, query)).slice(0, 8);
 
@@ -95,7 +99,6 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
     rows.forEach((r, i) => r.classList.toggle('is-active', i === activeIndex));
   }
 
-  inputEl.addEventListener('focus', render);
   inputEl.addEventListener('input', render);
   inputEl.addEventListener('blur', () => {
     setTimeout(close, 150);

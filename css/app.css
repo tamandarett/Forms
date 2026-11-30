@@ -185,17 +185,17 @@
   max-width: 1120px;
   width: 100%;
   margin: 0 auto;
-  padding: 28px 20px 56px;
+  padding: 20px 20px 40px;
   flex: 1;
 }
 
 .page-intro {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .page-intro h1 {
-  margin: 0 0 6px;
-  font-size: 1.65rem;
+  margin: 0 0 4px;
+  font-size: 1.55rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -203,24 +203,39 @@
 .page-intro p {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
+}
+
+.home-store-line {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--color-text);
+}
+
+.active-store-highlight {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.home-store-sub {
+  display: block;
 }
 
 /* Grid de Cartões na Página Inicial */
 .forms-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 
 .form-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: 22px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   box-shadow: var(--shadow-sm);
   transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
   cursor: pointer;
