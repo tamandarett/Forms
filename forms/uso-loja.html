@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Materiais de Uso Loja — Tamandaré Tintas</title>
+  <link rel="icon" type="image/png" href="../Logo/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/theme.css" />
+  <link rel="stylesheet" href="../css/app.css" />
+  <link rel="stylesheet" href="../css/print.css" />
+</head>
+<body>
+  <header id="app-header" class="app-header no-print"></header>
+
+  <main class="main-container">
+    <div class="form-topbar no-print">
+      <a href="../index.html" class="back-link">&larr; Voltar para Central</a>
+      <span class="form-card-badge">Estoque Interno</span>
+    </div>
+
+    <section class="panel no-print">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Materiais de Uso Loja</h1>
+          <p class="panel-subtitle">Ao digitar um código já utilizado anteriormente, a descrição é preenchida automaticamente.</p>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:20px;">
+        <div class="field col-5">
+          <label for="uso-store">Unidade / Loja</label>
+          <input type="text" id="uso-store" class="input" readonly />
+        </div>
+        <div class="field col-3">
+          <label for="uso-date">Data <span class="req">*</span></label>
+          <input type="date" id="uso-date" class="input" />
+        </div>
+        <div class="field col-4">
+          <label for="uso-resp">Responsável <span class="req">*</span></label>
+          <input type="text" id="uso-resp" class="input" placeholder="Nome de quem retirou" autocomplete="off" />
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
+        <strong>Lista de Materiais</strong>
+        <button type="button" id="btn-add-item" class="btn btn-secondary btn-sm">+ Adicionar Material</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:160px;">Código *</th>
+              <th>Descrição *</th>
+              <th style="width:120px;">Quantidade *</th>
+              <th style="width:48px;"></th>
+            </tr>
+          </thead>
+          <tbody id="uso-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="actions-bar no-print">
+      <button type="button" id="btn-clear" class="btn btn-ghost">Limpar formulário</button>
+      <div class="actions-group">
+        <button type="button" id="btn-redownload" class="btn btn-secondary hidden">Baixar PDF novamente</button>
+        <button type="button" id="btn-reprint" class="btn btn-secondary hidden">Imprimir novamente</button>
+        <button type="button" id="btn-preview" class="btn btn-secondary">Visualizar Documento</button>
+        <button type="button" id="btn-finalize" class="btn btn-primary">Finalizar e Imprimir</button>
+      </div>
+    </div>
+
+    <section id="preview-wrapper" class="preview-wrapper hidden">
+      <div class="preview-toolbar no-print">
+        <strong>Pré-visualização do Documento</strong>
+        <span class="field-hint">Confira os dados abaixo antes de imprimir.</span>
+      </div>
+      <div class="preview-sheet-container">
+        <div id="print-document" class="print-sheet"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script type="module" src="../js/forms/uso-loja.js"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protocolo de Pagamento PIX — Tamandaré Tintas</title>
+  <link rel="icon" type="image/png" href="../Logo/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/theme.css" />
+  <link rel="stylesheet" href="../css/app.css" />
+  <link rel="stylesheet" href="../css/print.css" />
+</head>
+<body>
+  <header id="app-header" class="app-header no-print"></header>
+
+  <main class="main-container">
+    <div class="form-topbar no-print">
+      <a href="../index.html" class="back-link">&larr; Voltar para Central</a>
+      <span class="form-card-badge">Financeiro</span>
+    </div>
+
+    <section class="panel no-print">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Protocolo de Pagamento PIX</h1>
+          <p class="panel-subtitle">Preencha os dados da nota e do favorecido. O vencimento é calculado automaticamente em 5 dias úteis.</p>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field col-6">
+          <label for="pix-store">Unidade / Loja</label>
+          <input type="text" id="pix-store" class="input" readonly />
+        </div>
+
+        <div class="field col-3">
+          <label for="pix-receipt-date">Data de Recebimento da NF <span class="req">*</span></label>
+          <input type="date" id="pix-receipt-date" class="input" />
+        </div>
+
+        <div class="field col-3">
+          <label>Vencimento (5 dias úteis)</label>
+          <div class="calculated-box" id="pix-due-date-display">--/--/----</div>
+        </div>
+
+        <div class="field col-8">
+          <label for="pix-supplier">Fornecedor <span class="req">*</span></label>
+          <input type="text" id="pix-supplier" class="input" placeholder="Digite para buscar ou cadastrar fornecedor..." autocomplete="off" />
+        </div>
+
+        <div class="field col-4">
+          <label for="pix-cnpj">CNPJ / CPF <span class="req">*</span></label>
+          <input type="text" id="pix-cnpj" class="input" placeholder="00.000.000/0000-00" maxlength="18" />
+        </div>
+
+        <div class="field col-4">
+          <label for="pix-bank">Banco <span class="req">*</span></label>
+          <input type="text" id="pix-bank" class="input" placeholder="Ex.: Itaú, Bradesco, Banco do Brasil" />
+        </div>
+
+        <div class="field col-4">
+          <label for="pix-agency">Agência <span class="req">*</span></label>
+          <input type="text" id="pix-agency" class="input" placeholder="Ex.: 4536" />
+        </div>
+
+        <div class="field col-4">
+          <label for="pix-account">Conta <span class="req">*</span></label>
+          <input type="text" id="pix-account" class="input" placeholder="Ex.: 45876-9" />
+        </div>
+
+        <div class="field col-12">
+          <label for="pix-key">Chave PIX <span class="req">*</span></label>
+          <input type="text" id="pix-key" class="input" placeholder="CNPJ, e-mail, telefone ou chave aleatória" />
+        </div>
+
+        <div class="field col-6">
+          <label for="pix-nf">Nº Nota Fiscal <span class="req">*</span></label>
+          <input type="text" id="pix-nf" class="input" placeholder="Ex.: 154/3" />
+        </div>
+
+        <div class="field col-6">
+          <label for="pix-value">Valor (R$) <span class="req">*</span></label>
+          <input type="text" id="pix-value" class="input" placeholder="Ex.: 1500,00" inputmode="decimal" />
+        </div>
+      </div>
+    </section>
+
+    <div class="actions-bar no-print">
+      <button type="button" id="btn-clear" class="btn btn-ghost">Limpar formulário</button>
+      <div class="actions-group">
+        <button type="button" id="btn-redownload" class="btn btn-secondary hidden">Baixar PDF novamente</button>
+        <button type="button" id="btn-reprint" class="btn btn-secondary hidden">Imprimir novamente</button>
+        <button type="button" id="btn-preview" class="btn btn-secondary">Visualizar Documento</button>
+        <button type="button" id="btn-finalize" class="btn btn-primary">Finalizar e Imprimir</button>
+      </div>
+    </div>
+
+    <section id="preview-wrapper" class="preview-wrapper hidden">
+      <div class="preview-toolbar no-print">
+        <strong>Pré-visualização do Documento</strong>
+        <span class="field-hint">Confira os dados abaixo antes de imprimir.</span>
+      </div>
+      <div class="preview-sheet-container">
+        <div id="print-document" class="print-sheet"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script type="module" src="../js/forms/pagamento-pix.js"></script>
+</body>
+</html>

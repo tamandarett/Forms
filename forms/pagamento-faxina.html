@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pagamento de Diarista — Tamandaré Tintas</title>
+  <link rel="icon" type="image/png" href="../Logo/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/theme.css" />
+  <link rel="stylesheet" href="../css/app.css" />
+  <link rel="stylesheet" href="../css/print.css" />
+</head>
+<body>
+  <header id="app-header" class="app-header no-print"></header>
+
+  <main class="main-container">
+    <div class="form-topbar no-print">
+      <a href="../index.html" class="back-link">&larr; Voltar para Central</a>
+      <span class="form-card-badge">Despesas Loja</span>
+    </div>
+
+    <section class="panel no-print">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Pagamento de Diarista (Faxina)</h1>
+          <p class="panel-subtitle">Todos os campos são opcionais. Você pode imprimir em branco, preencher apenas o nome da profissional ou preencher os valores.</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <label for="fax-count" style="font-size:0.85rem; font-weight:600;">Recibos na folha:</label>
+          <select id="fax-count" class="select" style="width:auto; padding:7px 12px;">
+            <option value="1">1 recibo</option>
+            <option value="2">2 recibos</option>
+            <option value="3">3 recibos</option>
+            <option value="4">4 recibos</option>
+            <option value="5">5 recibos</option>
+            <option value="6" selected>6 recibos (folha completa)</option>
+          </select>
+          <button type="button" id="btn-replicate-first" class="btn btn-secondary btn-sm">Replicar 1º recibo para todos</button>
+        </div>
+      </div>
+
+      <div id="faxina-cards-container" style="display:flex; flex-direction:column; gap:16px;"></div>
+    </section>
+
+    <div class="actions-bar no-print">
+      <button type="button" id="btn-clear" class="btn btn-ghost">Limpar formulário</button>
+      <div class="actions-group">
+        <button type="button" id="btn-redownload" class="btn btn-secondary hidden">Baixar PDF novamente</button>
+        <button type="button" id="btn-reprint" class="btn btn-secondary hidden">Imprimir novamente</button>
+        <button type="button" id="btn-preview" class="btn btn-secondary">Visualizar Documento</button>
+        <button type="button" id="btn-finalize" class="btn btn-primary">Finalizar e Imprimir</button>
+      </div>
+    </div>
+
+    <section id="preview-wrapper" class="preview-wrapper hidden">
+      <div class="preview-toolbar no-print">
+        <strong>Pré-visualização do Documento</strong>
+        <span class="field-hint">Os recibos são separados por linha pontilhada para recorte.</span>
+      </div>
+      <div class="preview-sheet-container">
+        <div id="print-document" class="print-sheet"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script type="module" src="../js/forms/pagamento-faxina.js"></script>
+</body>
+</html>

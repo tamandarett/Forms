@@ -1,0 +1,403 @@
+import { initFormPage, renderDocHeader, renderDocStamp } from '../form-base.js';
+import {
+  getAllSuggestions,
+  saveSupplier,
+  saveDraft,
+  loadDraft,
+  clearDraft,
+} from '../storage.js';
+import { attachAutocomplete } from '../autocomplete.js';
+import {
+  escapeHtml,
+  formatCurrency,
+  parseNumber,
+  todayISO,
+  formatDateBR,
+  showToast,
+} from '../utils.js';
+
+const FORM_ID = 'protocolo-nfs';
+
+const elStore = document.getElementById('nfs-store');
+const elDate = document.getElementById('nfs-date');
+const elNfsTbody = document.getElementById('nfs-tbody');
+const elLancadasTbody = document.getElementById('lancadas-tbody');
+const elBoletosTbody = document.getElementById('boletos-tbody');
+
+const toggleLancadas = document.getElementById('toggle-lancadas');
+const sectionLancadas = document.getElementById('section-lancadas');
+const btnAddLancada = document.getElementById('btn-add-lancada');
+
+const toggleBoletos = document.getElementById('toggle-boletos');
+const sectionBoletos = document.getElementById('section-boletos');
+const btnAddBoleto = document.getElementById('btn-add-boleto');
+
+function createNfRow(data = {}) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" class="input nf-num" placeholder="Nº NF" value="${escapeHtml(data.nf || '')}" /></td>
+    <td><input type="text" class="input nf-forn" placeholder="Fornecedor" autocomplete="off" value="${escapeHtml(data.fornecedor || '')}" /></td>
+    <td class="checkbox-cell"><input type="checkbox" class="nf-pix" ${data.pix ? 'checked' : ''} /></td>
+    <td class="checkbox-cell"><input type="checkbox" class="nf-boleto" ${data.boleto ? 'checked' : ''} /></td>
+    <td class="checkbox-cell"><input type="checkbox" class="nf-frete" ${data.frete ? 'checked' : ''} /></td>
+    <td><input type="text" class="input nf-oc" placeholder="Nº O.C" value="${escapeHtml(data.oc || '')}" /></td>
+    <td><input type="text" class="input nf-val" placeholder="0,00" inputmode="decimal" value="${escapeHtml(data.valor || '')}" /></td>
+    <td class="text-center">
+      <button type="button" class="btn btn-danger-ghost btn-sm btn-del-row" title="Remover linha">&times;</button>
+    </td>
+  `;
+
+  const fornInput = tr.querySelector('.nf-forn');
+  attachAutocomplete(fornInput, {
+    getItems: () => getAllSuggestions().suppliers,
+    filterItem: (s, q) => !q || (s.nome || '').toLowerCase().includes(q),
+    renderItem: (s) => ({ title: s.nome, subtitle: s.cnpj || '' }),
+    onSelect: (s) => {
+      fornInput.value = s.nome || '';
+      persistDraft();
+    },
+  });
+
+  tr.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', persistDraft));
+  tr.querySelectorAll('input[type="checkbox"]').forEach((inp) => inp.addEventListener('change', persistDraft));
+  tr.querySelector('.btn-del-row').addEventListener('click', () => {
+    if (elNfsTbody.children.length <= 1) {
+      showToast('Mantenha pelo menos uma linha na tabela principal.', 'info');
+      return;
+    }
+    tr.remove();
+    persistDraft();
+  });
+
+  elNfsTbody.appendChild(tr);
+}
+
+function createSimpleSubRow(tbody, data = {}, placeholderDesc = 'Descrição / Fornecedor') {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" class="input sub-nf" placeholder="Nº NF" value="${escapeHtml(data.nf || '')}" /></td>
+    <td><input type="text" class="input sub-desc" placeholder="${escapeHtml(placeholderDesc)}" autocomplete="off" value="${escapeHtml(data.desc || '')}" /></td>
+    <td><input type="text" class="input sub-val" placeholder="0,00" inputmode="decimal" value="${escapeHtml(data.valor || '')}" /></td>
+    <td class="text-center">
+      <button type="button" class="btn btn-danger-ghost btn-sm btn-del-row" title="Remover linha">&times;</button>
+    </td>
+  `;
+
+  const descInput = tr.querySelector('.sub-desc');
+  attachAutocomplete(descInput, {
+    getItems: () => getAllSuggestions().suppliers,
+    filterItem: (s, q) => !q || (s.nome || '').toLowerCase().includes(q),
+    renderItem: (s) => ({ title: s.nome, subtitle: s.cnpj || '' }),
+    onSelect: (s) => {
+      descInput.value = s.nome || '';
+      persistDraft();
+    },
+  });
+
+  tr.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', persistDraft));
+  tr.querySelector('.btn-del-row').addEventListener('click', () => {
+    tr.remove();
+    persistDraft();
+  });
+
+  tbody.appendChild(tr);
+}
+
+function readNfsRows() {
+  return Array.from(elNfsTbody.querySelectorAll('tr')).map((tr) => ({
+    nf: tr.querySelector('.nf-num').value.trim(),
+    fornecedor: tr.querySelector('.nf-forn').value.trim(),
+    pix: tr.querySelector('.nf-pix').checked,
+    boleto: tr.querySelector('.nf-boleto').checked,
+    frete: tr.querySelector('.nf-frete').checked,
+    oc: tr.querySelector('.nf-oc').value.trim(),
+    valor: tr.querySelector('.nf-val').value.trim(),
+  }));
+}
+
+function readSubRows(tbody) {
+  return Array.from(tbody.querySelectorAll('tr')).map((tr) => ({
+    nf: tr.querySelector('.sub-nf').value.trim(),
+    desc: tr.querySelector('.sub-desc').value.trim(),
+    valor: tr.querySelector('.sub-val').value.trim(),
+  }));
+}
+
+function syncOptionalVisibility() {
+  const showL = toggleLancadas.checked;
+  sectionLancadas.classList.toggle('hidden', !showL);
+  btnAddLancada.classList.toggle('hidden', !showL);
+  if (showL && elLancadasTbody.children.length === 0) {
+    createSimpleSubRow(elLancadasTbody, {}, 'Fornecedor / Descrição');
+  }
+
+  const showB = toggleBoletos.checked;
+  sectionBoletos.classList.toggle('hidden', !showB);
+  btnAddBoleto.classList.toggle('hidden', !showB);
+  if (showB && elBoletosTbody.children.length === 0) {
+    createSimpleSubRow(elBoletosTbody, {}, 'Fornecedor / Descrição do Boleto');
+  }
+}
+
+function persistDraft() {
+  saveDraft(FORM_ID, {
+    date: elDate.value,
+    nfs: readNfsRows(),
+    showLancadas: toggleLancadas.checked,
+    lancadas: readSubRows(elLancadasTbody),
+    showBoletos: toggleBoletos.checked,
+    boletos: readSubRows(elBoletosTbody),
+  });
+}
+
+function restoreDraft() {
+  const draft = loadDraft(FORM_ID);
+  elNfsTbody.innerHTML = '';
+  elLancadasTbody.innerHTML = '';
+  elBoletosTbody.innerHTML = '';
+
+  if (draft) {
+    elDate.value = draft.date || todayISO();
+    const nfs = Array.isArray(draft.nfs) && draft.nfs.length ? draft.nfs : [{}];
+    nfs.forEach(createNfRow);
+
+    toggleLancadas.checked = Boolean(draft.showLancadas);
+    if (Array.isArray(draft.lancadas)) {
+      draft.lancadas.forEach((r) => createSimpleSubRow(elLancadasTbody, r, 'Fornecedor / Descrição'));
+    }
+
+    toggleBoletos.checked = Boolean(draft.showBoletos);
+    if (Array.isArray(draft.boletos)) {
+      draft.boletos.forEach((r) => createSimpleSubRow(elBoletosTbody, r, 'Fornecedor / Descrição do Boleto'));
+    }
+  } else {
+    elDate.value = todayISO();
+    createNfRow();
+    toggleLancadas.checked = false;
+    toggleBoletos.checked = false;
+  }
+  syncOptionalVisibility();
+}
+
+elDate.addEventListener('input', persistDraft);
+document.getElementById('btn-add-nf').addEventListener('click', () => {
+  createNfRow();
+  persistDraft();
+});
+btnAddLancada.addEventListener('click', () => {
+  createSimpleSubRow(elLancadasTbody, {}, 'Fornecedor / Descrição');
+  persistDraft();
+});
+btnAddBoleto.addEventListener('click', () => {
+  createSimpleSubRow(elBoletosTbody, {}, 'Fornecedor / Descrição do Boleto');
+  persistDraft();
+});
+toggleLancadas.addEventListener('change', () => {
+  syncOptionalVisibility();
+  persistDraft();
+});
+toggleBoletos.addEventListener('change', () => {
+  syncOptionalVisibility();
+  persistDraft();
+});
+
+restoreDraft();
+
+initFormPage({
+  onStoreChange: (store) => {
+    elStore.value = store ? store.fullName : '';
+  },
+  validate: () => {
+    let valid = true;
+    const dateEmpty = !elDate.value;
+    elDate.classList.toggle('is-invalid', dateEmpty);
+    if (dateEmpty) valid = false;
+
+    const nfRows = Array.from(elNfsTbody.querySelectorAll('tr'));
+    nfRows.forEach((tr) => {
+      const nf = tr.querySelector('.nf-num');
+      const forn = tr.querySelector('.nf-forn');
+      const val = tr.querySelector('.nf-val');
+      [nf, forn].forEach((inp) => {
+        const empty = !inp.value.trim();
+        inp.classList.toggle('is-invalid', empty);
+        if (empty) valid = false;
+      });
+      const badVal = !val.value.trim() || parseNumber(val.value) <= 0;
+      val.classList.toggle('is-invalid', badVal);
+      if (badVal) valid = false;
+    });
+
+    function validateSub(tbody, enabled) {
+      if (!enabled) return;
+      Array.from(tbody.querySelectorAll('tr')).forEach((tr) => {
+        const nf = tr.querySelector('.sub-nf');
+        const desc = tr.querySelector('.sub-desc');
+        const val = tr.querySelector('.sub-val');
+        const anyFilled = nf.value.trim() || desc.value.trim() || val.value.trim();
+        if (!anyFilled) return;
+        [nf, desc].forEach((inp) => {
+          const empty = !inp.value.trim();
+          inp.classList.toggle('is-invalid', empty);
+          if (empty) valid = false;
+        });
+        const badVal = !val.value.trim() || parseNumber(val.value) <= 0;
+        val.classList.toggle('is-invalid', badVal);
+        if (badVal) valid = false;
+      });
+    }
+
+    validateSub(elLancadasTbody, toggleLancadas.checked);
+    validateSub(elBoletosTbody, toggleBoletos.checked);
+
+    if (!valid) {
+      showToast('Verifique os campos obrigatórios destacados.', 'error');
+    }
+    return valid;
+  },
+  onBeforeExport: () => {
+    readNfsRows().forEach((r) => {
+      if (r.fornecedor) saveSupplier({ nome: r.fornecedor });
+    });
+  },
+  renderDocument: (store) => {
+    const nfs = readNfsRows();
+    const lancadas = toggleLancadas.checked
+      ? readSubRows(elLancadasTbody).filter((r) => r.nf || r.desc || r.valor)
+      : [];
+    const boletos = toggleBoletos.checked
+      ? readSubRows(elBoletosTbody).filter((r) => r.nf || r.desc || r.valor)
+      : [];
+
+    const nfsHtml = nfs
+      .map(
+        (r) => `
+        <tr>
+          <td>${escapeHtml(r.nf)}</td>
+          <td>${escapeHtml(r.fornecedor)}</td>
+          <td class="text-center">${r.pix ? 'Sim' : 'Não'}</td>
+          <td class="text-center">${r.boleto ? 'Sim' : 'Não'}</td>
+          <td class="text-center">${r.frete ? 'Sim' : 'Não'}</td>
+          <td>${escapeHtml(r.oc || '-')}</td>
+          <td class="text-right">${escapeHtml(formatCurrency(parseNumber(r.valor)))}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const lancadasSection = lancadas.length
+      ? `
+        <div class="doc-section-title">NF Lançadas</div>
+        <table class="doc-table">
+          <thead>
+            <tr>
+              <th style="width:16%;">Nº NF</th>
+              <th>NF Lançadas</th>
+              <th class="text-right" style="width:18%;">Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lancadas
+              .map(
+                (r) => `
+              <tr>
+                <td>${escapeHtml(r.nf)}</td>
+                <td>${escapeHtml(r.desc)}</td>
+                <td class="text-right">${escapeHtml(formatCurrency(parseNumber(r.valor)))}</td>
+              </tr>
+            `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `
+      : '';
+
+    const boletosSection = boletos.length
+      ? `
+        <div class="doc-section-title">Boleto Avulso</div>
+        <table class="doc-table">
+          <thead>
+            <tr>
+              <th style="width:16%;">Nº NF</th>
+              <th>Boleto Avulso</th>
+              <th class="text-right" style="width:18%;">Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${boletos
+              .map(
+                (r) => `
+              <tr>
+                <td>${escapeHtml(r.nf)}</td>
+                <td>${escapeHtml(r.desc)}</td>
+                <td class="text-right">${escapeHtml(formatCurrency(parseNumber(r.valor)))}</td>
+              </tr>
+            `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `
+      : '';
+
+    return `
+      ${renderDocHeader({
+        title: 'NOTAS FISCAIS ENTRADA',
+        storeFullName: store.fullName,
+        dateLabel: 'Data',
+        dateValue: formatDateBR(elDate.value),
+      })}
+
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th style="width:11%;">Nº NF</th>
+            <th>Fornecedor</th>
+            <th class="text-center" style="width:7%;">PIX</th>
+            <th class="text-center" style="width:8%;">Boleto</th>
+            <th class="text-center" style="width:8%;">Frete</th>
+            <th style="width:12%;">Nº O.C</th>
+            <th class="text-right" style="width:15%;">Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${nfsHtml}
+        </tbody>
+      </table>
+
+      ${lancadasSection}
+      ${boletosSection}
+
+      <div class="doc-manual-footer">
+        <div class="doc-manual-line">
+          <strong>RECEBIDO:</strong>
+          <span class="doc-blank-date"></span>
+        </div>
+        <div class="doc-manual-line">
+          <span class="doc-checkbox-box">MANHÃ <span class="doc-box-square"></span></span>
+          <span class="doc-checkbox-box">TARDE <span class="doc-box-square"></span></span>
+        </div>
+        <div class="doc-manual-line">
+          <strong>DATA DE LANÇAMENTO:</strong>
+          <span class="doc-blank-date"></span>
+        </div>
+        <div></div>
+      </div>
+
+      ${renderDocStamp()}
+    `;
+  },
+  getFilename: (store) => `Protocolo_NFs_${store.slug}_${elDate.value || todayISO()}.pdf`,
+  onClear: () => {
+    clearDraft(FORM_ID);
+    elDate.value = todayISO();
+    elNfsTbody.innerHTML = '';
+    elLancadasTbody.innerHTML = '';
+    elBoletosTbody.innerHTML = '';
+    toggleLancadas.checked = false;
+    toggleBoletos.checked = false;
+    createNfRow();
+    syncOptionalVisibility();
+  },
+});
