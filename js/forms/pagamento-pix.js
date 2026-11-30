@@ -2,8 +2,6 @@ import { initFormPage, renderDocHeader, renderDocStamp } from '../form-base.js';
 import {
   getAllSuggestions,
   saveSupplier,
-  saveDraft,
-  loadDraft,
   clearDraft,
 } from '../storage.js';
 import { attachAutocomplete } from '../autocomplete.js';
@@ -23,6 +21,7 @@ import {
 } from '../utils.js';
 
 const FORM_ID = 'pagamento-pix';
+clearDraft(FORM_ID);
 
 const elReceiptDate = document.getElementById('pix-receipt-date');
 const elDueDateDisplay = document.getElementById('pix-due-date-display');
@@ -36,7 +35,7 @@ const elNf = document.getElementById('pix-nf');
 const elValue = document.getElementById('pix-value');
 
 disableBrowserAutofill(elNf);
-attachCurrencyMask(elValue, persistDraft);
+attachCurrencyMask(elValue);
 
 function getDueDateISO() {
   return addBusinessDays(elReceiptDate.value, 5);
@@ -47,51 +46,13 @@ function updateDueDateDisplay() {
   elDueDateDisplay.textContent = due ? formatDateBR(due) : '--/--/----';
 }
 
-function persistDraft() {
-  saveDraft(FORM_ID, {
-    receiptDate: elReceiptDate.value,
-    supplier: elSupplier.value,
-    cnpj: elCnpj.value,
-    bank: elBank.value,
-    agency: elAgency.value,
-    account: elAccount.value,
-    key: elKey.value,
-    nf: elNf.value,
-    value: elValue.value,
-  });
-}
+elReceiptDate.value = todayISO();
+updateDueDateDisplay();
 
-function restoreDraft() {
-  const draft = loadDraft(FORM_ID);
-  if (draft) {
-    elReceiptDate.value = draft.receiptDate || todayISO();
-    elSupplier.value = draft.supplier || '';
-    elCnpj.value = draft.cnpj || '';
-    elBank.value = draft.bank || '';
-    elAgency.value = draft.agency || '';
-    elAccount.value = draft.account || '';
-    elKey.value = draft.key || '';
-    elNf.value = draft.nf || '';
-    const v = parseNumber(draft.value);
-    elValue.value = v > 0 ? formatCurrency(v) : '';
-  } else {
-    elReceiptDate.value = todayISO();
-  }
-  updateDueDateDisplay();
-}
-
-elReceiptDate.addEventListener('input', () => {
-  updateDueDateDisplay();
-  persistDraft();
-});
+elReceiptDate.addEventListener('input', updateDueDateDisplay);
 
 elCnpj.addEventListener('input', () => {
   elCnpj.value = maskCpfCnpj(elCnpj.value);
-  persistDraft();
-});
-
-[elSupplier, elBank, elAgency, elAccount, elKey, elNf].forEach((el) => {
-  el.addEventListener('input', persistDraft);
 });
 
 attachAutocomplete(elSupplier, {
@@ -109,11 +70,8 @@ attachAutocomplete(elSupplier, {
     if (s.agencia) elAgency.value = s.agencia;
     if (s.conta) elAccount.value = s.conta;
     if (s.chavePix) elKey.value = s.chavePix;
-    persistDraft();
   },
 });
-
-restoreDraft();
 
 initFormPage({
   validate: () => {

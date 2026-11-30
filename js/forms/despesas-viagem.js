@@ -2,8 +2,6 @@ import { initFormPage, renderDocHeader, renderDocStamp } from '../form-base.js';
 import {
   getAllSuggestions,
   addSimpleSuggestion,
-  saveDraft,
-  loadDraft,
   clearDraft,
 } from '../storage.js';
 import { attachAutocomplete } from '../autocomplete.js';
@@ -20,6 +18,7 @@ import {
 } from '../utils.js';
 
 const FORM_ID = 'despesas-viagem';
+clearDraft(FORM_ID);
 
 const elName = document.getElementById('viagem-name');
 const elDate = document.getElementById('viagem-date');
@@ -40,10 +39,7 @@ function addTollInput(tollStack, value = '') {
   `;
 
   const inp = row.querySelector('.exp-toll-item');
-  attachCurrencyMask(inp, () => {
-    recalculate();
-    persistDraft();
-  });
+  attachCurrencyMask(inp, recalculate);
 
   row.querySelector('.btn-del-toll').addEventListener('click', () => {
     const allTolls = tollStack.querySelectorAll('.toll-row');
@@ -53,7 +49,6 @@ function addTollInput(tollStack, value = '') {
       row.remove();
     }
     recalculate();
-    persistDraft();
   });
 
   const addBtn = tollStack.querySelector('.toll-add-btn');
@@ -88,10 +83,7 @@ function createExpenseRow(data = {}) {
   });
 
   ['.exp-comb', '.exp-maint', '.exp-meal', '.exp-other'].forEach((sel) => {
-    attachCurrencyMask(tr.querySelector(sel), () => {
-      recalculate();
-      persistDraft();
-    });
+    attachCurrencyMask(tr.querySelector(sel), recalculate);
   });
 
   tr.querySelector('.btn-del-row').addEventListener('click', () => {
@@ -102,12 +94,10 @@ function createExpenseRow(data = {}) {
         if (idx > 0) r.remove();
       });
       recalculate();
-      persistDraft();
       return;
     }
     tr.remove();
     recalculate();
-    persistDraft();
   });
 
   bindRowAutoExpand(tr, elTbody, () => createExpenseRow());
@@ -170,49 +160,14 @@ function recalculate() {
   return { rows, sumComb, sumMaint, sumToll, sumMeal, sumOther, general };
 }
 
-function persistDraft() {
-  const rows = readRows().map((r) => ({
-    combustivel: r.combRaw,
-    manutencao: r.maintRaw,
-    pedagios: r.tollRaws,
-    refeicao: r.mealRaw,
-    outros: r.otherRaw,
-  }));
+elDate.value = todayISO();
+createExpenseRow();
+createExpenseRow();
+recalculate();
 
-  saveDraft(FORM_ID, {
-    name: elName.value,
-    date: elDate.value,
-    vehicle: elVehicle.value,
-    dest: elDest.value,
-    rows,
-  });
-}
-
-function restoreDraft() {
-  const draft = loadDraft(FORM_ID);
-  elTbody.innerHTML = '';
-
-  if (draft) {
-    elName.value = draft.name || '';
-    elDate.value = draft.date || todayISO();
-    elVehicle.value = draft.vehicle || '';
-    elDest.value = draft.dest || '';
-    const rows = Array.isArray(draft.rows) && draft.rows.length ? draft.rows : [{}, {}];
-    rows.forEach(createExpenseRow);
-    while (elTbody.children.length < 2) createExpenseRow();
-  } else {
-    elDate.value = todayISO();
-    createExpenseRow();
-    createExpenseRow();
-  }
-  recalculate();
-}
-
-[elName, elDate, elVehicle, elDest].forEach((el) => el.addEventListener('input', persistDraft));
 document.getElementById('btn-add-expense').addEventListener('click', () => {
   createExpenseRow();
   recalculate();
-  persistDraft();
 });
 
 attachAutocomplete(elName, {
@@ -221,7 +176,6 @@ attachAutocomplete(elName, {
   renderItem: (item) => ({ title: item }),
   onSelect: (item) => {
     elName.value = item;
-    persistDraft();
   },
 });
 
@@ -231,7 +185,6 @@ attachAutocomplete(elVehicle, {
   renderItem: (item) => ({ title: item }),
   onSelect: (item) => {
     elVehicle.value = item;
-    persistDraft();
   },
 });
 
@@ -241,11 +194,8 @@ attachAutocomplete(elDest, {
   renderItem: (item) => ({ title: item }),
   onSelect: (item) => {
     elDest.value = item;
-    persistDraft();
   },
 });
-
-restoreDraft();
 
 initFormPage({
   validate: () => {

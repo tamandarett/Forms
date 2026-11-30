@@ -2,8 +2,6 @@ import { initFormPage, renderDocStamp } from '../form-base.js';
 import {
   getAllSuggestions,
   addSimpleSuggestion,
-  saveDraft,
-  loadDraft,
   clearDraft,
 } from '../storage.js';
 import { attachAutocomplete } from '../autocomplete.js';
@@ -18,12 +16,11 @@ import {
 } from '../utils.js';
 
 const FORM_ID = 'pagamento-faxina';
+clearDraft(FORM_ID);
 
 const elCount = document.getElementById('fax-count');
 const elContainer = document.getElementById('faxina-cards-container');
 const btnReplicate = document.getElementById('btn-replicate-first');
-
-let activeStoreName = '';
 
 function emptyReceipt() {
   return {
@@ -42,13 +39,6 @@ function calcTotal(rec) {
   const hasRef = String(rec.refeicao || '').trim() !== '';
   if (!hasVal && !hasRef) return null;
   return parseNumber(rec.valor) + parseNumber(rec.refeicao);
-}
-
-function persistDraft() {
-  saveDraft(FORM_ID, {
-    count: Number(elCount.value) || 6,
-    receipts,
-  });
 }
 
 function renderEditorCards() {
@@ -109,7 +99,6 @@ function renderEditorCards() {
       };
       const t = calcTotal(receipts[i]);
       lblTotal.textContent = t !== null ? formatCurrency(t) : 'Em branco';
-      persistDraft();
     };
 
     attachCurrencyMask(inpVal, update);
@@ -140,10 +129,7 @@ function renderEditorCards() {
   }
 }
 
-elCount.addEventListener('change', () => {
-  renderEditorCards();
-  persistDraft();
-});
+elCount.addEventListener('change', renderEditorCards);
 
 btnReplicate.addEventListener('click', () => {
   const first = receipts[0] || emptyReceipt();
@@ -152,30 +138,13 @@ btnReplicate.addEventListener('click', () => {
     receipts[i] = { ...first };
   }
   renderEditorCards();
-  persistDraft();
   showToast('Dados do Recibo #1 replicados para todos os recibos da folha.', 'success');
 });
 
-function restoreDraft() {
-  const draft = loadDraft(FORM_ID);
-  if (draft) {
-    elCount.value = String(draft.count || 6);
-    if (Array.isArray(draft.receipts) && draft.receipts.length) {
-      receipts = draft.receipts;
-    }
-  } else {
-    elCount.value = '6';
-    receipts = Array.from({ length: 6 }, emptyReceipt);
-  }
-  renderEditorCards();
-}
-
-restoreDraft();
+elCount.value = '6';
+renderEditorCards();
 
 initFormPage({
-  onStoreChange: (store) => {
-    activeStoreName = store ? store.fullName : '';
-  },
   validate: () => true, // Nenhum campo obrigatório
   onBeforeExport: () => {
     const count = Number(elCount.value) || 6;

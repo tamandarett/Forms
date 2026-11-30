@@ -148,11 +148,12 @@ export function initFormPage({
     });
   }
 
-  if (btnClear) {
-    btnClear.addEventListener('click', async () => {
+  const clearButtons = document.querySelectorAll('#btn-clear, #btn-clear-top');
+  clearButtons.forEach((btn) => {
+    btn.addEventListener('click', async () => {
       const ok = await showConfirmModal({
         title: 'Limpar formulário',
-        message: 'Deseja limpar todos os campos preenchidos neste formulário?',
+        message: 'Deseja limpar todos os campos preenchidos e iniciar um novo documento?',
         confirmText: 'Sim, limpar',
         cancelText: 'Voltar',
       });
@@ -164,7 +165,7 @@ export function initFormPage({
         showToast('Formulário limpo.', 'info');
       }
     });
-  }
+  });
 
   return { refreshPreview };
 }
