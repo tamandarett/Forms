@@ -86,21 +86,74 @@ async function ensureWritePermission(dirHandle) {
   return false;
 }
 
+async function waitForImages(root) {
+  const imgs = Array.from(root.querySelectorAll('img'));
+  await Promise.all(
+    imgs.map(async (img) => {
+      if (!img.complete) {
+        await new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+        });
+      }
+      if (typeof img.decode === 'function') {
+        try {
+          await img.decode();
+        } catch {
+          // ignora erro de decode se imagem já carregou
+        }
+      }
+    })
+  );
+}
+
 export async function generatePdfBlob(element, filename) {
   if (typeof window.html2pdf !== 'function') {
     throw new Error('Biblioteca de PDF não carregada.');
   }
 
-  const opt = {
-    margin: [8, 8, 8, 8],
-    filename,
-    image: { type: 'jpeg', quality: 0.96 },
-    html2canvas: { scale: 2, useCORS: true, logging: false },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
-  };
+  // Cria overlay + clone posicionado em (0,0) para evitar PDF em branco por scroll/overflow/display:none
+  const overlay = document.createElement('div');
+  overlay.className = 'no-print';
+  overlay.style.cssText =
+    'position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:99998; display:flex; align-items:center; justify-content:center;';
+  overlay.innerHTML =
+    '<div style="background:#fff; padding:16px 24px; border-radius:10px; font-weight:600; color:#2D3748; box-shadow:0 10px 25px rgba(0,0,0,0.15);">Gerando PDF...</div>';
 
-  return await window.html2pdf().set(opt).from(element).outputPdf('blob');
+  const stage = document.createElement('div');
+  stage.className = 'no-print';
+  stage.style.cssText =
+    'position:fixed; top:0; left:0; width:194mm; background:#FFFFFF; color:#1A202C; padding:0; margin:0; z-index:99997; pointer-events:none;';
+  stage.innerHTML = element.innerHTML;
+
+  document.body.appendChild(stage);
+  document.body.appendChild(overlay);
+
+  try {
+    await waitForImages(stage);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    const opt = {
+      margin: [8, 8, 8, 8],
+      filename,
+      image: { type: 'jpeg', quality: 0.96 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#FFFFFF',
+        scrollX: 0,
+        scrollY: 0,
+      },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'] },
+    };
+
+    return await window.html2pdf().set(opt).from(stage).outputPdf('blob');
+  } finally {
+    overlay.remove();
+    stage.remove();
+  }
 }
 
 export function triggerDownloadBlob(blob, filename) {

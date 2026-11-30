@@ -88,6 +88,15 @@
   color: #1A202C;
 }
 
+.doc-pix-highlight {
+  font-size: 12.5pt !important;
+  font-weight: 700 !important;
+  color: #1A202C !important;
+  background-color: #FFF5F5 !important;
+  border: 2px solid #D32F2F !important;
+  letter-spacing: 0.02em;
+}
+
 /* Tabelas de Documentos (NFs, Viagem, Uso Loja) */
 .doc-section-title {
   margin: 14px 0 6px;

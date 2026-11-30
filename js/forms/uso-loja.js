@@ -3,7 +3,6 @@ import {
   getAllSuggestions,
   saveMaterial,
   findMaterialByCode,
-  addSimpleSuggestion,
   saveDraft,
   loadDraft,
   clearDraft,
@@ -14,20 +13,20 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  disableBrowserAutofill,
+  bindRowAutoExpand,
   showToast,
 } from '../utils.js';
 
 const FORM_ID = 'uso-loja';
 
-const elStore = document.getElementById('uso-store');
 const elDate = document.getElementById('uso-date');
-const elResp = document.getElementById('uso-resp');
 const elTbody = document.getElementById('uso-tbody');
 
 function createItemRow(data = {}) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><input type="text" class="input mat-code" placeholder="Código" autocomplete="off" value="${escapeHtml(data.codigo || '')}" /></td>
+    <td><input type="text" class="input mat-code" placeholder="Código" value="${escapeHtml(data.codigo || '')}" /></td>
     <td><input type="text" class="input mat-desc" placeholder="Descrição do material" autocomplete="off" value="${escapeHtml(data.descricao || '')}" /></td>
     <td><input type="number" class="input mat-qty" placeholder="1" min="0.01" step="any" value="${escapeHtml(data.quantidade || '')}" /></td>
     <td class="text-center">
@@ -39,13 +38,12 @@ function createItemRow(data = {}) {
   const inpDesc = tr.querySelector('.mat-desc');
   const inpQty = tr.querySelector('.mat-qty');
 
-  // Ao digitar o código exato já salvo, preenche a descrição automaticamente
+  disableBrowserAutofill(inpCode);
+  disableBrowserAutofill(inpQty);
+
   inpCode.addEventListener('input', () => {
     const found = findMaterialByCode(inpCode.value);
-    if (found && !inpDesc.value.trim()) {
-      inpDesc.value = found.descricao;
-    } else if (found) {
-      // Se o código mudou para outro existente, atualiza a descrição automaticamente
+    if (found) {
       inpDesc.value = found.descricao;
     }
     persistDraft();
@@ -78,14 +76,18 @@ function createItemRow(data = {}) {
   [inpDesc, inpQty].forEach((el) => el.addEventListener('input', persistDraft));
 
   tr.querySelector('.btn-del-row').addEventListener('click', () => {
-    if (elTbody.children.length <= 1) {
-      showToast('Mantenha pelo menos um item na lista.', 'info');
+    if (elTbody.children.length <= 2) {
+      inpCode.value = '';
+      inpDesc.value = '';
+      inpQty.value = '';
+      persistDraft();
       return;
     }
     tr.remove();
     persistDraft();
   });
 
+  bindRowAutoExpand(tr, elTbody, () => createItemRow());
   elTbody.appendChild(tr);
 }
 
@@ -100,7 +102,6 @@ function readItems() {
 function persistDraft() {
   saveDraft(FORM_ID, {
     date: elDate.value,
-    resp: elResp.value,
     items: readItems(),
   });
 }
@@ -111,50 +112,46 @@ function restoreDraft() {
 
   if (draft) {
     elDate.value = draft.date || todayISO();
-    elResp.value = draft.resp || '';
-    const items = Array.isArray(draft.items) && draft.items.length ? draft.items : [{}];
+    const items = Array.isArray(draft.items) && draft.items.length ? draft.items : [{}, {}];
     items.forEach(createItemRow);
+    while (elTbody.children.length < 2) createItemRow();
   } else {
     elDate.value = todayISO();
+    createItemRow();
     createItemRow();
   }
 }
 
-[elDate, elResp].forEach((el) => el.addEventListener('input', persistDraft));
+elDate.addEventListener('input', persistDraft);
 document.getElementById('btn-add-item').addEventListener('click', () => {
   createItemRow();
   persistDraft();
 });
 
-attachAutocomplete(elResp, {
-  getItems: () => getAllSuggestions().responsibles,
-  filterItem: (item, q) => !q || item.toLowerCase().includes(q),
-  renderItem: (item) => ({ title: item }),
-  onSelect: (item) => {
-    elResp.value = item;
-    persistDraft();
-  },
-});
-
 restoreDraft();
 
 initFormPage({
-  onStoreChange: (store) => {
-    elStore.value = store ? store.fullName : '';
-  },
   validate: () => {
     let valid = true;
-    [elDate, elResp].forEach((el) => {
-      const empty = !el.value.trim();
-      el.classList.toggle('is-invalid', empty);
-      if (empty) valid = false;
-    });
+    const dateEmpty = !elDate.value.trim();
+    elDate.classList.toggle('is-invalid', dateEmpty);
+    if (dateEmpty) valid = false;
 
-    Array.from(elTbody.querySelectorAll('tr')).forEach((tr) => {
+    const rows = Array.from(elTbody.querySelectorAll('tr'));
+    let filledCount = 0;
+
+    rows.forEach((tr) => {
       const code = tr.querySelector('.mat-code');
       const desc = tr.querySelector('.mat-desc');
       const qty = tr.querySelector('.mat-qty');
 
+      const isEmpty = !code.value.trim() && !desc.value.trim() && !qty.value.trim();
+      if (isEmpty) {
+        [code, desc, qty].forEach((inp) => inp.classList.remove('is-invalid'));
+        return;
+      }
+
+      filledCount += 1;
       [code, desc].forEach((inp) => {
         const empty = !inp.value.trim();
         inp.classList.toggle('is-invalid', empty);
@@ -166,19 +163,27 @@ initFormPage({
       if (badQty) valid = false;
     });
 
+    if (filledCount === 0 && rows[0]) {
+      rows[0].querySelector('.mat-code').classList.add('is-invalid');
+      rows[0].querySelector('.mat-desc').classList.add('is-invalid');
+      rows[0].querySelector('.mat-qty').classList.add('is-invalid');
+      valid = false;
+    }
+
     if (!valid) {
-      showToast('Preencha Data, Responsável e todos os itens (Código, Descrição e Quantidade).', 'error');
+      showToast('Preencha a Data e pelo menos um material (Código, Descrição e Quantidade).', 'error');
     }
     return valid;
   },
   onBeforeExport: () => {
-    addSimpleSuggestion('responsibles', elResp.value);
     readItems().forEach((item) => {
-      saveMaterial(item.codigo, item.descricao);
+      if (item.codigo && item.descricao) {
+        saveMaterial(item.codigo, item.descricao);
+      }
     });
   },
   renderDocument: (store) => {
-    const items = readItems();
+    const items = readItems().filter((i) => i.codigo || i.descricao || i.quantidade);
     const rowsHtml = items
       .map(
         (item) => `
@@ -198,17 +203,6 @@ initFormPage({
         dateLabel: 'Data',
         dateValue: formatDateBR(elDate.value),
       })}
-
-      <table class="doc-grid">
-        <tr>
-          <th style="width:60%;">Loja</th>
-          <th style="width:40%;">Responsável</th>
-        </tr>
-        <tr>
-          <td>${escapeHtml(store.fullName)}</td>
-          <td>${escapeHtml(elResp.value.trim())}</td>
-        </tr>
-      </table>
 
       <table class="doc-table">
         <thead>
@@ -230,9 +224,8 @@ initFormPage({
   onClear: () => {
     clearDraft(FORM_ID);
     elDate.value = todayISO();
-    elResp.value = '';
-    elResp.classList.remove('is-invalid');
     elTbody.innerHTML = '';
+    createItemRow();
     createItemRow();
   },
 });

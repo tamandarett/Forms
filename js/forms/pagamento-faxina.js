@@ -13,6 +13,7 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  attachCurrencyMask,
   showToast,
 } from '../utils.js';
 
@@ -69,23 +70,23 @@ function renderEditorCards() {
       </div>
       <div class="form-grid">
         <div class="field col-4">
-          <label>Data (opcional)</label>
+          <label>Data</label>
           <input type="date" class="input fax-data" value="${escapeHtml(rec.data)}" />
         </div>
         <div class="field col-8">
-          <label>Profissional (opcional)</label>
+          <label>Profissional</label>
           <input type="text" class="input fax-prof" placeholder="Nome da diarista..." autocomplete="off" value="${escapeHtml(rec.profissional)}" />
         </div>
         <div class="field col-4">
           <label>Valor Diária (R$)</label>
-          <input type="text" class="input fax-val" placeholder="0,00" inputmode="decimal" value="${escapeHtml(rec.valor)}" />
+          <input type="text" class="input fax-val" placeholder="R$ 0,00" value="${escapeHtml(rec.valor)}" />
         </div>
         <div class="field col-4">
           <label>Valor Refeição (R$)</label>
-          <input type="text" class="input fax-ref" placeholder="0,00" inputmode="decimal" value="${escapeHtml(rec.refeicao)}" />
+          <input type="text" class="input fax-ref" placeholder="R$ 0,00" value="${escapeHtml(rec.refeicao)}" />
         </div>
         <div class="field col-4">
-          <label>Operador(a) (opcional)</label>
+          <label>Operador(a)</label>
           <input type="text" class="input fax-op" placeholder="Nome do operador(a)" autocomplete="off" value="${escapeHtml(rec.operador)}" />
         </div>
       </div>
@@ -111,7 +112,9 @@ function renderEditorCards() {
       persistDraft();
     };
 
-    [inpData, inpProf, inpVal, inpRef, inpOp].forEach((el) => el.addEventListener('input', update));
+    attachCurrencyMask(inpVal, update);
+    attachCurrencyMask(inpRef, update);
+    [inpData, inpProf, inpOp].forEach((el) => el.addEventListener('input', update));
 
     attachAutocomplete(inpProf, {
       getItems: () => getAllSuggestions().professionals,

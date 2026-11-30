@@ -13,12 +13,14 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  attachCurrencyMask,
+  disableBrowserAutofill,
+  bindRowAutoExpand,
   showToast,
 } from '../utils.js';
 
 const FORM_ID = 'protocolo-nfs';
 
-const elStore = document.getElementById('nfs-store');
 const elDate = document.getElementById('nfs-date');
 const elNfsTbody = document.getElementById('nfs-tbody');
 const elLancadasTbody = document.getElementById('lancadas-tbody');
@@ -41,13 +43,33 @@ function createNfRow(data = {}) {
     <td class="checkbox-cell"><input type="checkbox" class="nf-boleto" ${data.boleto ? 'checked' : ''} /></td>
     <td class="checkbox-cell"><input type="checkbox" class="nf-frete" ${data.frete ? 'checked' : ''} /></td>
     <td><input type="text" class="input nf-oc" placeholder="Nº O.C" value="${escapeHtml(data.oc || '')}" /></td>
-    <td><input type="text" class="input nf-val" placeholder="0,00" inputmode="decimal" value="${escapeHtml(data.valor || '')}" /></td>
+    <td><input type="text" class="input nf-val" placeholder="R$ 0,00" value="${escapeHtml(data.valor || '')}" /></td>
     <td class="text-center">
       <button type="button" class="btn btn-danger-ghost btn-sm btn-del-row" title="Remover linha">&times;</button>
     </td>
   `;
 
+  const nfInput = tr.querySelector('.nf-num');
   const fornInput = tr.querySelector('.nf-forn');
+  const pixCheck = tr.querySelector('.nf-pix');
+  const boletoCheck = tr.querySelector('.nf-boleto');
+  const ocInput = tr.querySelector('.nf-oc');
+  const valInput = tr.querySelector('.nf-val');
+
+  disableBrowserAutofill(nfInput);
+  disableBrowserAutofill(ocInput);
+  attachCurrencyMask(valInput, persistDraft);
+
+  // PIX e Boleto são mutuamente exclusivos
+  pixCheck.addEventListener('change', () => {
+    if (pixCheck.checked) boletoCheck.checked = false;
+    persistDraft();
+  });
+  boletoCheck.addEventListener('change', () => {
+    if (boletoCheck.checked) pixCheck.checked = false;
+    persistDraft();
+  });
+
   attachAutocomplete(fornInput, {
     getItems: () => getAllSuggestions().suppliers,
     filterItem: (s, q) => !q || (s.nome || '').toLowerCase().includes(q),
@@ -58,17 +80,26 @@ function createNfRow(data = {}) {
     },
   });
 
-  tr.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', persistDraft));
-  tr.querySelectorAll('input[type="checkbox"]').forEach((inp) => inp.addEventListener('change', persistDraft));
+  [nfInput, fornInput, ocInput].forEach((inp) => inp.addEventListener('input', persistDraft));
+  tr.querySelector('.nf-frete').addEventListener('change', persistDraft);
+
   tr.querySelector('.btn-del-row').addEventListener('click', () => {
-    if (elNfsTbody.children.length <= 1) {
-      showToast('Mantenha pelo menos uma linha na tabela principal.', 'info');
+    if (elNfsTbody.children.length <= 2) {
+      nfInput.value = '';
+      fornInput.value = '';
+      pixCheck.checked = false;
+      boletoCheck.checked = false;
+      tr.querySelector('.nf-frete').checked = false;
+      ocInput.value = '';
+      valInput.value = '';
+      persistDraft();
       return;
     }
     tr.remove();
     persistDraft();
   });
 
+  bindRowAutoExpand(tr, elNfsTbody, () => createNfRow());
   elNfsTbody.appendChild(tr);
 }
 
@@ -77,13 +108,19 @@ function createSimpleSubRow(tbody, data = {}, placeholderDesc = 'Descrição / F
   tr.innerHTML = `
     <td><input type="text" class="input sub-nf" placeholder="Nº NF" value="${escapeHtml(data.nf || '')}" /></td>
     <td><input type="text" class="input sub-desc" placeholder="${escapeHtml(placeholderDesc)}" autocomplete="off" value="${escapeHtml(data.desc || '')}" /></td>
-    <td><input type="text" class="input sub-val" placeholder="0,00" inputmode="decimal" value="${escapeHtml(data.valor || '')}" /></td>
+    <td><input type="text" class="input sub-val" placeholder="R$ 0,00" value="${escapeHtml(data.valor || '')}" /></td>
     <td class="text-center">
       <button type="button" class="btn btn-danger-ghost btn-sm btn-del-row" title="Remover linha">&times;</button>
     </td>
   `;
 
+  const nfInput = tr.querySelector('.sub-nf');
   const descInput = tr.querySelector('.sub-desc');
+  const valInput = tr.querySelector('.sub-val');
+
+  disableBrowserAutofill(nfInput);
+  attachCurrencyMask(valInput, persistDraft);
+
   attachAutocomplete(descInput, {
     getItems: () => getAllSuggestions().suppliers,
     filterItem: (s, q) => !q || (s.nome || '').toLowerCase().includes(q),
@@ -94,12 +131,20 @@ function createSimpleSubRow(tbody, data = {}, placeholderDesc = 'Descrição / F
     },
   });
 
-  tr.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', persistDraft));
+  [nfInput, descInput].forEach((inp) => inp.addEventListener('input', persistDraft));
   tr.querySelector('.btn-del-row').addEventListener('click', () => {
+    if (tbody.children.length <= 2) {
+      nfInput.value = '';
+      descInput.value = '';
+      valInput.value = '';
+      persistDraft();
+      return;
+    }
     tr.remove();
     persistDraft();
   });
 
+  bindRowAutoExpand(tr, tbody, () => createSimpleSubRow(tbody, {}, placeholderDesc));
   tbody.appendChild(tr);
 }
 
@@ -127,15 +172,19 @@ function syncOptionalVisibility() {
   const showL = toggleLancadas.checked;
   sectionLancadas.classList.toggle('hidden', !showL);
   btnAddLancada.classList.toggle('hidden', !showL);
-  if (showL && elLancadasTbody.children.length === 0) {
-    createSimpleSubRow(elLancadasTbody, {}, 'Fornecedor / Descrição');
+  if (showL) {
+    while (elLancadasTbody.children.length < 2) {
+      createSimpleSubRow(elLancadasTbody, {}, 'Fornecedor / Descrição');
+    }
   }
 
   const showB = toggleBoletos.checked;
   sectionBoletos.classList.toggle('hidden', !showB);
   btnAddBoleto.classList.toggle('hidden', !showB);
-  if (showB && elBoletosTbody.children.length === 0) {
-    createSimpleSubRow(elBoletosTbody, {}, 'Fornecedor / Descrição do Boleto');
+  if (showB) {
+    while (elBoletosTbody.children.length < 2) {
+      createSimpleSubRow(elBoletosTbody, {}, 'Fornecedor / Descrição do Boleto');
+    }
   }
 }
 
@@ -158,8 +207,9 @@ function restoreDraft() {
 
   if (draft) {
     elDate.value = draft.date || todayISO();
-    const nfs = Array.isArray(draft.nfs) && draft.nfs.length ? draft.nfs : [{}];
+    const nfs = Array.isArray(draft.nfs) && draft.nfs.length ? draft.nfs : [{}, {}];
     nfs.forEach(createNfRow);
+    while (elNfsTbody.children.length < 2) createNfRow();
 
     toggleLancadas.checked = Boolean(draft.showLancadas);
     if (Array.isArray(draft.lancadas)) {
@@ -172,6 +222,7 @@ function restoreDraft() {
     }
   } else {
     elDate.value = todayISO();
+    createNfRow();
     createNfRow();
     toggleLancadas.checked = false;
     toggleBoletos.checked = false;
@@ -203,10 +254,19 @@ toggleBoletos.addEventListener('change', () => {
 
 restoreDraft();
 
+function isNfRowEmpty(tr) {
+  const nf = tr.querySelector('.nf-num').value.trim();
+  const forn = tr.querySelector('.nf-forn').value.trim();
+  const oc = tr.querySelector('.nf-oc').value.trim();
+  const val = tr.querySelector('.nf-val').value.trim();
+  const anyCheck =
+    tr.querySelector('.nf-pix').checked ||
+    tr.querySelector('.nf-boleto').checked ||
+    tr.querySelector('.nf-frete').checked;
+  return !nf && !forn && !oc && !val && !anyCheck;
+}
+
 initFormPage({
-  onStoreChange: (store) => {
-    elStore.value = store ? store.fullName : '';
-  },
   validate: () => {
     let valid = true;
     const dateEmpty = !elDate.value;
@@ -214,10 +274,19 @@ initFormPage({
     if (dateEmpty) valid = false;
 
     const nfRows = Array.from(elNfsTbody.querySelectorAll('tr'));
+    let filledCount = 0;
+
     nfRows.forEach((tr) => {
       const nf = tr.querySelector('.nf-num');
       const forn = tr.querySelector('.nf-forn');
       const val = tr.querySelector('.nf-val');
+
+      if (isNfRowEmpty(tr)) {
+        [nf, forn, val].forEach((inp) => inp.classList.remove('is-invalid'));
+        return;
+      }
+
+      filledCount += 1;
       [nf, forn].forEach((inp) => {
         const empty = !inp.value.trim();
         inp.classList.toggle('is-invalid', empty);
@@ -228,6 +297,16 @@ initFormPage({
       if (badVal) valid = false;
     });
 
+    if (filledCount === 0) {
+      const firstTr = nfRows[0];
+      if (firstTr) {
+        firstTr.querySelector('.nf-num').classList.add('is-invalid');
+        firstTr.querySelector('.nf-forn').classList.add('is-invalid');
+        firstTr.querySelector('.nf-val').classList.add('is-invalid');
+      }
+      valid = false;
+    }
+
     function validateSub(tbody, enabled) {
       if (!enabled) return;
       Array.from(tbody.querySelectorAll('tr')).forEach((tr) => {
@@ -235,7 +314,10 @@ initFormPage({
         const desc = tr.querySelector('.sub-desc');
         const val = tr.querySelector('.sub-val');
         const anyFilled = nf.value.trim() || desc.value.trim() || val.value.trim();
-        if (!anyFilled) return;
+        if (!anyFilled) {
+          [nf, desc, val].forEach((inp) => inp.classList.remove('is-invalid'));
+          return;
+        }
         [nf, desc].forEach((inp) => {
           const empty = !inp.value.trim();
           inp.classList.toggle('is-invalid', empty);
@@ -261,7 +343,7 @@ initFormPage({
     });
   },
   renderDocument: (store) => {
-    const nfs = readNfsRows();
+    const nfs = readNfsRows().filter((r) => r.nf || r.fornecedor || r.valor || r.oc || r.pix || r.boleto || r.frete);
     const lancadas = toggleLancadas.checked
       ? readSubRows(elLancadasTbody).filter((r) => r.nf || r.desc || r.valor)
       : [];
@@ -275,9 +357,9 @@ initFormPage({
         <tr>
           <td>${escapeHtml(r.nf)}</td>
           <td>${escapeHtml(r.fornecedor)}</td>
-          <td class="text-center">${r.pix ? 'Sim' : 'Não'}</td>
-          <td class="text-center">${r.boleto ? 'Sim' : 'Não'}</td>
-          <td class="text-center">${r.frete ? 'Sim' : 'Não'}</td>
+          <td class="text-center">${r.pix ? 'SIM' : '--'}</td>
+          <td class="text-center">${r.boleto ? 'SIM' : '--'}</td>
+          <td class="text-center">${r.frete ? 'SIM' : '--'}</td>
           <td>${escapeHtml(r.oc || '-')}</td>
           <td class="text-right">${escapeHtml(formatCurrency(parseNumber(r.valor)))}</td>
         </tr>
@@ -397,6 +479,7 @@ initFormPage({
     elBoletosTbody.innerHTML = '';
     toggleLancadas.checked = false;
     toggleBoletos.checked = false;
+    createNfRow();
     createNfRow();
     syncOptionalVisibility();
   },

@@ -15,13 +15,15 @@ import {
   formatDateBR,
   addBusinessDays,
   maskCpfCnpj,
+  isValidCpfCnpj,
+  attachCurrencyMask,
+  disableBrowserAutofill,
   showToast,
   sanitizeFilenamePart,
 } from '../utils.js';
 
 const FORM_ID = 'pagamento-pix';
 
-const elStore = document.getElementById('pix-store');
 const elReceiptDate = document.getElementById('pix-receipt-date');
 const elDueDateDisplay = document.getElementById('pix-due-date-display');
 const elSupplier = document.getElementById('pix-supplier');
@@ -32,6 +34,9 @@ const elAccount = document.getElementById('pix-account');
 const elKey = document.getElementById('pix-key');
 const elNf = document.getElementById('pix-nf');
 const elValue = document.getElementById('pix-value');
+
+disableBrowserAutofill(elNf);
+attachCurrencyMask(elValue, persistDraft);
 
 function getDueDateISO() {
   return addBusinessDays(elReceiptDate.value, 5);
@@ -67,7 +72,8 @@ function restoreDraft() {
     elAccount.value = draft.account || '';
     elKey.value = draft.key || '';
     elNf.value = draft.nf || '';
-    elValue.value = draft.value || '';
+    const v = parseNumber(draft.value);
+    elValue.value = v > 0 ? formatCurrency(v) : '';
   } else {
     elReceiptDate.value = todayISO();
   }
@@ -84,7 +90,7 @@ elCnpj.addEventListener('input', () => {
   persistDraft();
 });
 
-[elSupplier, elBank, elAgency, elAccount, elKey, elNf, elValue].forEach((el) => {
+[elSupplier, elBank, elAgency, elAccount, elKey, elNf].forEach((el) => {
   el.addEventListener('input', persistDraft);
 });
 
@@ -96,6 +102,7 @@ attachAutocomplete(elSupplier, {
     subtitle: [s.cnpj, s.banco ? `Banco: ${s.banco}` : '', s.chavePix ? `PIX: ${s.chavePix}` : ''].filter(Boolean).join(' • '),
   }),
   onSelect: (s) => {
+    // Preenche apenas dados do fornecedor; nunca preenche Nº NF nem Valor
     elSupplier.value = s.nome || '';
     if (s.cnpj) elCnpj.value = s.cnpj;
     if (s.banco) elBank.value = s.banco;
@@ -109,28 +116,31 @@ attachAutocomplete(elSupplier, {
 restoreDraft();
 
 initFormPage({
-  onStoreChange: (store) => {
-    elStore.value = store ? store.fullName : '';
-  },
   validate: () => {
     const required = [
-      { el: elReceiptDate, label: 'Data de Recebimento da NF' },
-      { el: elSupplier, label: 'Fornecedor' },
-      { el: elCnpj, label: 'CNPJ / CPF' },
-      { el: elBank, label: 'Banco' },
-      { el: elAgency, label: 'Agência' },
-      { el: elAccount, label: 'Conta' },
-      { el: elKey, label: 'Chave PIX' },
-      { el: elNf, label: 'Nº Nota Fiscal' },
-      { el: elValue, label: 'Valor' },
+      elReceiptDate,
+      elSupplier,
+      elCnpj,
+      elBank,
+      elAgency,
+      elAccount,
+      elKey,
+      elNf,
+      elValue,
     ];
 
     let valid = true;
-    required.forEach(({ el }) => {
+    required.forEach((el) => {
       const empty = !el.value.trim();
       el.classList.toggle('is-invalid', empty);
       if (empty) valid = false;
     });
+
+    if (elCnpj.value.trim() && !isValidCpfCnpj(elCnpj.value)) {
+      elCnpj.classList.add('is-invalid');
+      showToast('CNPJ ou CPF inválido. Verifique os dígitos informados.', 'error');
+      return false;
+    }
 
     if (parseNumber(elValue.value) <= 0) {
       elValue.classList.add('is-invalid');
@@ -195,7 +205,7 @@ initFormPage({
           <th>Chave PIX</th>
         </tr>
         <tr>
-          <td>${escapeHtml(elKey.value.trim())}</td>
+          <td class="doc-pix-highlight">${escapeHtml(elKey.value.trim())}</td>
         </tr>
       </table>
 

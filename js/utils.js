@@ -168,6 +168,97 @@ export function maskCpfCnpj(value) {
     .replace(/(\d{4})(\d)/, '$1-$2');
 }
 
+export function isValidCPF(raw) {
+  const cpf = String(raw || '').replace(/\D/g, '');
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(cpf[i]) * (10 - i);
+  let d1 = (sum * 10) % 11;
+  if (d1 === 10) d1 = 0;
+  if (d1 !== Number(cpf[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) sum += Number(cpf[i]) * (11 - i);
+  let d2 = (sum * 10) % 11;
+  if (d2 === 10) d2 = 0;
+  return d2 === Number(cpf[10]);
+}
+
+export function isValidCNPJ(raw) {
+  const cnpj = String(raw || '').replace(/\D/g, '');
+  if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
+
+  const calcDigit = (base, weights) => {
+    let sum = 0;
+    for (let i = 0; i < weights.length; i++) {
+      sum += Number(base[i]) * weights[i];
+    }
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+
+  const w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const w2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const d1 = calcDigit(cnpj, w1);
+  if (d1 !== Number(cnpj[12])) return false;
+  const d2 = calcDigit(cnpj, w2);
+  return d2 === Number(cnpj[13]);
+}
+
+export function isValidCpfCnpj(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 11) return isValidCPF(digits);
+  if (digits.length === 14) return isValidCNPJ(digits);
+  return false;
+}
+
+/**
+ * Máscara monetária progressiva: 15000 -> R$ 150,00 | 1500000 -> R$ 15.000,00
+ */
+export function maskCurrencyValue(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 13);
+  if (!digits || Number(digits) === 0) return '';
+  const cents = Number(digits) / 100;
+  return formatCurrency(cents);
+}
+
+export function attachCurrencyMask(inputEl, onChange = null) {
+  if (!inputEl) return;
+  inputEl.setAttribute('inputmode', 'numeric');
+  disableBrowserAutofill(inputEl);
+
+  if (inputEl.value) {
+    const num = parseNumber(inputEl.value);
+    inputEl.value = num > 0 ? formatCurrency(num) : '';
+  }
+
+  inputEl.addEventListener('input', () => {
+    inputEl.value = maskCurrencyValue(inputEl.value);
+    if (typeof onChange === 'function') onChange();
+  });
+}
+
+export function disableBrowserAutofill(inputEl) {
+  if (!inputEl) return;
+  inputEl.setAttribute('autocomplete', 'off');
+  inputEl.setAttribute('autocorrect', 'off');
+  inputEl.setAttribute('autocapitalize', 'off');
+  inputEl.setAttribute('spellcheck', 'false');
+  inputEl.setAttribute('data-lpignore', 'true');
+  inputEl.setAttribute('data-form-type', 'other');
+}
+
+/**
+ * Garante que ao focar/clicar na última linha do tbody, uma nova linha seja adicionada
+ */
+export function bindRowAutoExpand(tr, tbody, createRowFn) {
+  tr.addEventListener('focusin', () => {
+    if (tr === tbody.lastElementChild) {
+      createRowFn();
+    }
+  });
+}
+
 export function showToast(message, type = 'info') {
   let container = document.getElementById('toast-container');
   if (!container) {
@@ -192,4 +283,56 @@ export function sanitizeFilenamePart(str) {
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 40);
+}
+
+/**
+ * Pop-up moderno de confirmação (substitui window.confirm)
+ */
+export function showConfirmModal({
+  title = 'Confirmar ação',
+  message = 'Tem certeza que deseja continuar?',
+  confirmText = 'Confirmar',
+  cancelText = 'Cancelar',
+  danger = true,
+} = {}) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop no-print';
+    backdrop.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" style="max-width:420px;">
+        <div class="modal-header">
+          <h3>${escapeHtml(title)}</h3>
+        </div>
+        <div class="modal-body">
+          <p style="margin:0; font-size:0.94rem; color:var(--color-text); line-height:1.5;">
+            ${escapeHtml(message)}
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-action="cancel">${escapeHtml(cancelText)}</button>
+          <button type="button" class="btn ${danger ? 'btn-primary' : 'btn-primary'}" data-action="confirm">${escapeHtml(confirmText)}</button>
+        </div>
+      </div>
+    `;
+
+    function close(result) {
+      document.removeEventListener('keydown', onKey);
+      backdrop.remove();
+      resolve(result);
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape') close(false);
+    }
+
+    document.addEventListener('keydown', onKey);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) close(false);
+    });
+    backdrop.querySelector('[data-action="cancel"]').addEventListener('click', () => close(false));
+    backdrop.querySelector('[data-action="confirm"]').addEventListener('click', () => close(true));
+
+    document.body.appendChild(backdrop);
+    backdrop.querySelector('[data-action="confirm"]').focus();
+  });
 }

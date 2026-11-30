@@ -23,7 +23,7 @@ import {
   pickAndSaveDirectory,
   clearSavedDirectoryHandle,
 } from './pdf-export.js';
-import { escapeHtml, showToast } from './utils.js';
+import { escapeHtml, showToast, showConfirmModal } from './utils.js';
 
 export function getActiveStore() {
   const id = getSavedStoreId();
@@ -48,9 +48,17 @@ export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
           </div>
         </a>
         <div class="header-actions">
-          <button type="button" class="store-pill" id="btn-open-settings" title="Alterar loja, responsável ou configurações">
+          <div class="user-quick-box" title="Clique para editar seu nome rapidamente">
+            <span class="user-quick-label">Usuário:</span>
+            <input type="text" id="header-user-input" class="user-quick-input" placeholder="Seu nome" maxlength="60" autocomplete="off" />
+          </div>
+          <button type="button" class="store-pill" id="btn-open-settings" title="Configurações da loja, pasta PDF e sugestões">
             <span class="store-pill-dot"></span>
             <span id="header-store-label">Selecionar loja</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--color-text-secondary); margin-left:2px;">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
           </button>
         </div>
       </div>
@@ -59,6 +67,20 @@ export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
 
   ensureSettingsModal();
   updateHeaderLabel();
+
+  const userInput = document.getElementById('header-user-input');
+  if (userInput) {
+    userInput.addEventListener('change', () => {
+      const val = userInput.value.trim();
+      if (val) {
+        saveResponsible(val);
+        showToast(`Usuário alterado para ${val.toUpperCase()}`, 'info');
+        if (typeof onSettingsUpdated === 'function') onSettingsUpdated();
+      } else {
+        userInput.value = getActiveResponsible();
+      }
+    });
+  }
 
   const btnOpen = document.getElementById('btn-open-settings');
   if (btnOpen) {
@@ -73,15 +95,15 @@ export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
 
 function updateHeaderLabel() {
   const label = document.getElementById('header-store-label');
-  if (!label) return;
+  const userInput = document.getElementById('header-user-input');
   const store = getActiveStore();
   const resp = getActiveResponsible();
-  if (store && resp) {
-    label.textContent = `${store.shortName} • ${resp.toUpperCase()}`;
-  } else if (store) {
-    label.textContent = store.shortName;
-  } else {
-    label.textContent = 'Configurar loja';
+
+  if (label) {
+    label.textContent = store ? store.shortName : 'Configurar loja';
+  }
+  if (userInput) {
+    userInput.value = resp || '';
   }
 }
 
@@ -161,6 +183,7 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
   const storeSelect = document.getElementById('cfg-store');
   const respInput = document.getElementById('cfg-responsible');
   const folderSection = document.getElementById('cfg-folder-section');
+  const sugSection = document.getElementById('cfg-suggestions-section');
   const folderStatus = document.getElementById('cfg-folder-status');
   const btnPickFolder = document.getElementById('cfg-btn-pick-folder');
   const btnClearFolder = document.getElementById('cfg-btn-clear-folder');
@@ -174,6 +197,8 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
   welcomeBanner.classList.toggle('hidden', !mandatory);
   btnClose.classList.toggle('hidden', mandatory);
   btnCancel.classList.toggle('hidden', mandatory);
+  if (folderSection) folderSection.classList.toggle('hidden', mandatory);
+  if (sugSection) sugSection.classList.toggle('hidden', mandatory);
 
   // Atualiza status da pasta de PDFs
   async function refreshFolderUI() {
@@ -258,8 +283,14 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
     showToast('Pasta padrão removida.', 'info');
   };
 
-  btnClearAllSug.onclick = () => {
-    if (confirm('Deseja apagar todas as sugestões salvas neste navegador?')) {
+  btnClearAllSug.onclick = async () => {
+    const ok = await showConfirmModal({
+      title: 'Limpar sugestões',
+      message: 'Deseja apagar todas as sugestões salvas neste navegador? Essa ação não pode ser desfeita.',
+      confirmText: 'Apagar tudo',
+      cancelText: 'Cancelar',
+    });
+    if (ok) {
       clearAllSuggestions();
       renderSuggestionsList();
       showToast('Sugestões limpas.', 'info');

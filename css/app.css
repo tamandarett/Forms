@@ -86,6 +86,100 @@
   flex-shrink: 0;
 }
 
+.user-quick-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background-color: var(--color-surface-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 0.84rem;
+}
+
+.user-quick-label {
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+
+.user-quick-input {
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: 0.84rem;
+  width: 110px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  outline: none;
+  transition: background-color var(--transition), width var(--transition);
+}
+
+.user-quick-input:hover,
+.user-quick-input:focus {
+  background-color: #FFFFFF;
+  box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.16);
+  width: 145px;
+}
+
+/* Faixa discreta de dados padrão (Loja e Usuário) no formulário */
+.form-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  background-color: var(--color-surface-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.form-meta-strip strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Destaque de campo prioritário (ex: Data de Recebimento NF no PIX) */
+.highlight-field {
+  background-color: #FFF5F5;
+  border: 1.5px solid #FEB2B2;
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+.highlight-field label {
+  color: var(--color-primary-hover);
+}
+
+/* Lista compacta de pedágios múltiplos */
+.toll-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 135px;
+}
+
+.toll-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toll-row .input {
+  padding: 5px 7px;
+  font-size: 0.84rem;
+}
+
+.toll-add-btn {
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  align-self: flex-start;
+}
+
 /* Container Principal */
 .main-container {
   max-width: 1120px;

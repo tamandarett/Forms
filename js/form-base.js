@@ -4,7 +4,7 @@
 
 import { initShell, getActiveStore, getActiveResponsible, openSettingsModal } from './shell.js';
 import { exportPdfDocument } from './pdf-export.js';
-import { escapeHtml, formatStamp, showToast } from './utils.js';
+import { escapeHtml, formatStamp, showToast, showConfirmModal } from './utils.js';
 
 export function renderDocHeader({ title, storeFullName, dateLabel = 'Data', dateValue = '' }) {
   return `
@@ -32,6 +32,17 @@ export function renderDocStamp() {
   `;
 }
 
+export function updateFormMetaStrip() {
+  const strip = document.getElementById('form-meta-strip');
+  if (!strip) return;
+  const store = getActiveStore();
+  const resp = getActiveResponsible();
+  strip.innerHTML = `
+    <span>Unidade: <strong>${escapeHtml(store ? store.fullName : 'Não configurada')}</strong></span>
+    <span>Responsável: <strong>${escapeHtml(resp ? resp.toUpperCase() : 'Não informado')}</strong></span>
+  `;
+}
+
 export function initFormPage({
   onStoreChange,
   validate,
@@ -43,6 +54,7 @@ export function initFormPage({
   initShell({
     basePath: '../',
     onSettingsUpdated: () => {
+      updateFormMetaStrip();
       if (typeof onStoreChange === 'function') onStoreChange(getActiveStore());
       if (!previewWrapper.classList.contains('hidden')) {
         refreshPreview();
@@ -50,6 +62,7 @@ export function initFormPage({
     },
   });
 
+  updateFormMetaStrip();
   if (typeof onStoreChange === 'function') {
     onStoreChange(getActiveStore());
   }
@@ -128,8 +141,14 @@ export function initFormPage({
   }
 
   if (btnClear) {
-    btnClear.addEventListener('click', () => {
-      if (confirm('Deseja limpar todos os campos deste formulário?')) {
+    btnClear.addEventListener('click', async () => {
+      const ok = await showConfirmModal({
+        title: 'Limpar formulário',
+        message: 'Deseja limpar todos os campos preenchidos neste formulário?',
+        confirmText: 'Sim, limpar',
+        cancelText: 'Voltar',
+      });
+      if (ok) {
         if (typeof onClear === 'function') onClear();
         previewWrapper.classList.add('hidden');
         if (btnReprint) btnReprint.classList.add('hidden');

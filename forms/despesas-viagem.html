@@ -29,24 +29,22 @@
         </div>
       </div>
 
+      <div id="form-meta-strip" class="form-meta-strip"></div>
+
       <div class="form-grid" style="margin-bottom:20px;">
-        <div class="field col-6">
-          <label for="viagem-store">Unidade / Loja</label>
-          <input type="text" id="viagem-store" class="input" readonly />
-        </div>
         <div class="field col-6">
           <label for="viagem-name">Nome <span class="req">*</span></label>
           <input type="text" id="viagem-name" class="input" placeholder="Nome do funcionário / motorista" autocomplete="off" />
         </div>
-        <div class="field col-4">
+        <div class="field col-3">
           <label for="viagem-date">Data <span class="req">*</span></label>
           <input type="date" id="viagem-date" class="input" />
         </div>
-        <div class="field col-4">
+        <div class="field col-3">
           <label for="viagem-vehicle">Veículo <span class="req">*</span></label>
           <input type="text" id="viagem-vehicle" class="input" placeholder="Ex.: Fiorino ABC-1234" autocomplete="off" />
         </div>
-        <div class="field col-4">
+        <div class="field col-12">
           <label for="viagem-dest">Destino <span class="req">*</span></label>
           <input type="text" id="viagem-dest" class="input" placeholder="Ex.: Campinas / São Paulo" autocomplete="off" />
         </div>
@@ -61,11 +59,9 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th style="width:95px;">Comb. Litros</th>
-              <th style="width:105px;">Comb. R$/L</th>
-              <th style="width:115px;">Total Comb.</th>
+              <th>Combustível (R$)</th>
               <th>Manutenção (R$)</th>
-              <th>Pedágio (R$)</th>
+              <th>Pedágio(s) (R$)</th>
               <th>Refeição (R$)</th>
               <th>Outros (R$)</th>
               <th style="width:46px;"></th>
@@ -81,8 +77,8 @@
           <div class="calculated-box" id="sum-comb">R$ 0,00</div>
         </div>
         <div class="field col-4">
-          <label>Outras Despesas (Manut. + Ped. + Ref. + Outros)</label>
-          <div class="calculated-box" id="sum-others">R$ 0,00</div>
+          <label>Total Pedágios</label>
+          <div class="calculated-box" id="sum-toll">R$ 0,00</div>
         </div>
         <div class="field col-4">
           <label>Total Geral</label>
