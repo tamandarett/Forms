@@ -20,15 +20,28 @@ import {
 
 const FORM_ID = 'uso-loja';
 
-const elDate = document.getElementById('uso-date');
 const elTbody = document.getElementById('uso-tbody');
+
+function forceUppercase(inputEl) {
+  const start = inputEl.selectionStart;
+  const end = inputEl.selectionEnd;
+  const upper = inputEl.value.toUpperCase();
+  if (inputEl.value !== upper) {
+    inputEl.value = upper;
+    try {
+      inputEl.setSelectionRange(start, end);
+    } catch {
+      // ignora se o navegador não suportar selectionRange no tipo do input
+    }
+  }
+}
 
 function createItemRow(data = {}) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><input type="text" class="input mat-code" placeholder="Código" value="${escapeHtml(data.codigo || '')}" /></td>
-    <td><input type="text" class="input mat-desc" placeholder="Descrição do material" autocomplete="off" value="${escapeHtml(data.descricao || '')}" /></td>
-    <td><input type="number" class="input mat-qty" placeholder="1" min="0.01" step="any" value="${escapeHtml(data.quantidade || '')}" /></td>
+    <td><input type="text" class="input mat-code" placeholder="Código" value="${escapeHtml((data.codigo || '').toUpperCase())}" /></td>
+    <td><input type="text" class="input mat-desc" placeholder="Descrição do material" autocomplete="off" value="${escapeHtml((data.descricao || '').toUpperCase())}" /></td>
+    <td><input type="number" class="input mat-qty" placeholder="1" min="1" step="1" inputmode="numeric" value="${escapeHtml(data.quantidade || '')}" /></td>
     <td class="text-center">
       <button type="button" class="btn btn-danger-ghost btn-sm btn-del-row" title="Remover item">&times;</button>
     </td>
@@ -42,9 +55,10 @@ function createItemRow(data = {}) {
   disableBrowserAutofill(inpQty);
 
   inpCode.addEventListener('input', () => {
+    forceUppercase(inpCode);
     const found = findMaterialByCode(inpCode.value);
     if (found) {
-      inpDesc.value = found.descricao;
+      inpDesc.value = (found.descricao || '').toUpperCase();
     }
     persistDraft();
   });
@@ -52,10 +66,10 @@ function createItemRow(data = {}) {
   attachAutocomplete(inpCode, {
     getItems: () => getAllSuggestions().materials,
     filterItem: (m, q) => !q || (m.codigo || '').toLowerCase().includes(q) || (m.descricao || '').toLowerCase().includes(q),
-    renderItem: (m) => ({ title: m.codigo, subtitle: m.descricao }),
+    renderItem: (m) => ({ title: (m.codigo || '').toUpperCase(), subtitle: (m.descricao || '').toUpperCase() }),
     onSelect: (m) => {
-      inpCode.value = m.codigo;
-      inpDesc.value = m.descricao;
+      inpCode.value = (m.codigo || '').toUpperCase();
+      inpDesc.value = (m.descricao || '').toUpperCase();
       persistDraft();
       inpQty.focus();
     },
@@ -64,16 +78,24 @@ function createItemRow(data = {}) {
   attachAutocomplete(inpDesc, {
     getItems: () => getAllSuggestions().materials,
     filterItem: (m, q) => !q || (m.descricao || '').toLowerCase().includes(q) || (m.codigo || '').toLowerCase().includes(q),
-    renderItem: (m) => ({ title: m.descricao, subtitle: `Código: ${m.codigo}` }),
+    renderItem: (m) => ({ title: (m.descricao || '').toUpperCase(), subtitle: `Código: ${(m.codigo || '').toUpperCase()}` }),
     onSelect: (m) => {
-      inpCode.value = m.codigo;
-      inpDesc.value = m.descricao;
+      inpCode.value = (m.codigo || '').toUpperCase();
+      inpDesc.value = (m.descricao || '').toUpperCase();
       persistDraft();
       inpQty.focus();
     },
   });
 
-  [inpDesc, inpQty].forEach((el) => el.addEventListener('input', persistDraft));
+  inpDesc.addEventListener('input', () => {
+    forceUppercase(inpDesc);
+    persistDraft();
+  });
+  inpQty.addEventListener('input', () => {
+    const clean = inpQty.value.replace(/\D/g, '');
+    if (inpQty.value !== clean) inpQty.value = clean;
+    persistDraft();
+  });
 
   tr.querySelector('.btn-del-row').addEventListener('click', () => {
     if (elTbody.children.length <= 2) {
@@ -93,15 +115,14 @@ function createItemRow(data = {}) {
 
 function readItems() {
   return Array.from(elTbody.querySelectorAll('tr')).map((tr) => ({
-    codigo: tr.querySelector('.mat-code').value.trim(),
-    descricao: tr.querySelector('.mat-desc').value.trim(),
+    codigo: tr.querySelector('.mat-code').value.trim().toUpperCase(),
+    descricao: tr.querySelector('.mat-desc').value.trim().toUpperCase(),
     quantidade: tr.querySelector('.mat-qty').value.trim(),
   }));
 }
 
 function persistDraft() {
   saveDraft(FORM_ID, {
-    date: elDate.value,
     items: readItems(),
   });
 }
@@ -111,18 +132,15 @@ function restoreDraft() {
   elTbody.innerHTML = '';
 
   if (draft) {
-    elDate.value = draft.date || todayISO();
     const items = Array.isArray(draft.items) && draft.items.length ? draft.items : [{}, {}];
     items.forEach(createItemRow);
     while (elTbody.children.length < 2) createItemRow();
   } else {
-    elDate.value = todayISO();
     createItemRow();
     createItemRow();
   }
 }
 
-elDate.addEventListener('input', persistDraft);
 document.getElementById('btn-add-item').addEventListener('click', () => {
   createItemRow();
   persistDraft();
@@ -133,10 +151,6 @@ restoreDraft();
 initFormPage({
   validate: () => {
     let valid = true;
-    const dateEmpty = !elDate.value.trim();
-    elDate.classList.toggle('is-invalid', dateEmpty);
-    if (dateEmpty) valid = false;
-
     const rows = Array.from(elTbody.querySelectorAll('tr'));
     let filledCount = 0;
 
@@ -158,7 +172,9 @@ initFormPage({
         if (empty) valid = false;
       });
 
-      const badQty = !qty.value.trim() || parseNumber(qty.value) <= 0;
+      const qtyRaw = qty.value.trim();
+      const qtyInt = parseInt(qtyRaw, 10);
+      const badQty = !/^\d+$/.test(qtyRaw) || !Number.isFinite(qtyInt) || qtyInt < 1;
       qty.classList.toggle('is-invalid', badQty);
       if (badQty) valid = false;
     });
@@ -171,7 +187,7 @@ initFormPage({
     }
 
     if (!valid) {
-      showToast('Preencha a Data e pelo menos um material (Código, Descrição e Quantidade).', 'error');
+      showToast('Preencha pelo menos um material (Código, Descrição e Quantidade).', 'error');
     }
     return valid;
   },
@@ -201,7 +217,7 @@ initFormPage({
         title: 'MATERIAIS DE USO LOJA',
         storeFullName: store.fullName,
         dateLabel: 'Data',
-        dateValue: formatDateBR(elDate.value),
+        dateValue: formatDateBR(todayISO()),
       })}
 
       <table class="doc-table">
@@ -220,10 +236,9 @@ initFormPage({
       ${renderDocStamp()}
     `;
   },
-  getFilename: (store) => `Materiais_Uso_Loja_${store.slug}_${elDate.value || todayISO()}.pdf`,
+  getFilename: (store) => `Materiais_Uso_Loja_${store.slug}_${todayISO()}.pdf`,
   onClear: () => {
     clearDraft(FORM_ID);
-    elDate.value = todayISO();
     elTbody.innerHTML = '';
     createItemRow();
     createItemRow();

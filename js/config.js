@@ -55,7 +55,7 @@ export const FORMS_CATALOG = [
     id: 'uso-loja',
     title: 'Materiais de Uso Loja',
     category: 'Estoque Interno',
-    description: 'Requisição de materiais para consumo interno da loja.',
+    description: 'Formulário para dar baixa nos materiais já utilizados pela loja.',
     href: 'forms/uso-loja.html',
     icon: 'package',
   },
