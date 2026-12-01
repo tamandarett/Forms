@@ -31,6 +31,7 @@ const elBank = document.getElementById('pix-bank');
 const elAgency = document.getElementById('pix-agency');
 const elAccount = document.getElementById('pix-account');
 const elKey = document.getElementById('pix-key');
+const elSameCnpj = document.getElementById('pix-same-cnpj');
 const elNf = document.getElementById('pix-nf');
 const elValue = document.getElementById('pix-value');
 
@@ -46,13 +47,48 @@ function updateDueDateDisplay() {
   elDueDateDisplay.textContent = due ? formatDateBR(due) : '--/--/----';
 }
 
+function checkReceiptDateWarning() {
+  const val = elReceiptDate.value;
+  if (!val) return;
+  const today = todayISO();
+  if (val > today) {
+    showToast('Atenção: a data de recebimento da NF está no futuro.', 'info');
+    return;
+  }
+  const diffDays = (new Date(today) - new Date(val)) / (1000 * 60 * 60 * 24);
+  if (diffDays > 30) {
+    showToast('Atenção: a data de recebimento da NF tem mais de 30 dias.', 'info');
+  }
+}
+
 elReceiptDate.value = todayISO();
 updateDueDateDisplay();
 
-elReceiptDate.addEventListener('input', updateDueDateDisplay);
+elReceiptDate.addEventListener('input', () => {
+  updateDueDateDisplay();
+  checkReceiptDateWarning();
+});
 
 elCnpj.addEventListener('input', () => {
   elCnpj.value = maskCpfCnpj(elCnpj.value);
+  if (elSameCnpj && elSameCnpj.checked) {
+    elKey.value = elCnpj.value;
+  }
+});
+
+if (elSameCnpj) {
+  elSameCnpj.addEventListener('change', () => {
+    if (elSameCnpj.checked) {
+      elKey.value = elCnpj.value;
+      elKey.classList.remove('is-invalid');
+    }
+  });
+}
+
+elKey.addEventListener('input', () => {
+  if (elSameCnpj && elSameCnpj.checked && elKey.value !== elCnpj.value) {
+    elSameCnpj.checked = false;
+  }
 });
 
 attachAutocomplete(elSupplier, {
@@ -75,17 +111,21 @@ attachAutocomplete(elSupplier, {
 
 initFormPage({
   validate: () => {
+    const hasPixKey = Boolean(elKey.value.trim());
     const required = [
       elReceiptDate,
       elSupplier,
       elCnpj,
-      elBank,
-      elAgency,
-      elAccount,
       elKey,
       elNf,
       elValue,
     ];
+
+    if (!hasPixKey) {
+      required.push(elBank, elAgency, elAccount);
+    } else {
+      [elBank, elAgency, elAccount].forEach((el) => el.classList.remove('is-invalid'));
+    }
 
     let valid = true;
     required.forEach((el) => {
@@ -152,9 +192,9 @@ initFormPage({
           <th style="width:30%;">Conta</th>
         </tr>
         <tr>
-          <td>${escapeHtml(elBank.value.trim())}</td>
-          <td>${escapeHtml(elAgency.value.trim())}</td>
-          <td>${escapeHtml(elAccount.value.trim())}</td>
+          <td>${escapeHtml(elBank.value.trim() || '—')}</td>
+          <td>${escapeHtml(elAgency.value.trim() || '—')}</td>
+          <td>${escapeHtml(elAccount.value.trim() || '—')}</td>
         </tr>
       </table>
 
@@ -198,6 +238,7 @@ initFormPage({
   onClear: () => {
     clearDraft(FORM_ID);
     elReceiptDate.value = todayISO();
+    if (elSameCnpj) elSameCnpj.checked = false;
     [elSupplier, elCnpj, elBank, elAgency, elAccount, elKey, elNf, elValue].forEach((el) => {
       el.value = '';
       el.classList.remove('is-invalid');

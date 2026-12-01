@@ -36,12 +36,33 @@ function forceUppercase(inputEl) {
   }
 }
 
+function findDescriptionInTable(code, excludeTr) {
+  const norm = String(code || '').trim().toUpperCase();
+  if (!norm) return '';
+  const rows = Array.from(elTbody.querySelectorAll('tr'));
+  for (const row of rows) {
+    if (row === excludeTr) continue;
+    const c = row.querySelector('.mat-code').value.trim().toUpperCase();
+    const d = row.querySelector('.mat-desc').value.trim().toUpperCase();
+    if (c === norm && d) return d;
+  }
+  return '';
+}
+
+function hasDuplicateCodeInTable(code, excludeTr) {
+  const norm = String(code || '').trim().toUpperCase();
+  if (!norm) return false;
+  return Array.from(elTbody.querySelectorAll('tr')).some(
+    (row) => row !== excludeTr && row.querySelector('.mat-code').value.trim().toUpperCase() === norm
+  );
+}
+
 function createItemRow(data = {}) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
     <td><input type="text" class="input mat-code" placeholder="Código" value="${escapeHtml((data.codigo || '').toUpperCase())}" /></td>
     <td><input type="text" class="input mat-desc" placeholder="Descrição do material" autocomplete="off" value="${escapeHtml((data.descricao || '').toUpperCase())}" /></td>
-    <td><input type="number" class="input mat-qty" placeholder="1" min="1" step="1" inputmode="numeric" value="${escapeHtml(data.quantidade || '')}" /></td>
+    <td><input type="number" class="input mat-qty" placeholder="QTD" min="1" step="1" inputmode="numeric" value="${escapeHtml(data.quantidade || '')}" /></td>
     <td class="text-center">
       <button type="button" class="btn btn-danger-ghost btn-sm btn-del-row" title="Remover item">&times;</button>
     </td>
@@ -54,14 +75,32 @@ function createItemRow(data = {}) {
   disableBrowserAutofill(inpCode);
   disableBrowserAutofill(inpQty);
 
+  const tryLearnMaterial = () => {
+    const c = inpCode.value.trim().toUpperCase();
+    const d = inpDesc.value.trim().toUpperCase();
+    if (c && d) saveMaterial(c, d);
+  };
+
   inpCode.addEventListener('input', () => {
     forceUppercase(inpCode);
     const found = findMaterialByCode(inpCode.value);
-    if (found) {
-      inpDesc.value = (found.descricao || '').toUpperCase();
+    if (found && found.descricao) {
+      inpDesc.value = found.descricao.toUpperCase();
+    } else {
+      const tableDesc = findDescriptionInTable(inpCode.value, tr);
+      if (tableDesc) inpDesc.value = tableDesc;
     }
     persistDraft();
   });
+
+  inpCode.addEventListener('blur', () => {
+    if (hasDuplicateCodeInTable(inpCode.value, tr)) {
+      showToast('Atenção: este código já foi lançado em outra linha desta lista.', 'info');
+    }
+    tryLearnMaterial();
+  });
+
+  inpDesc.addEventListener('blur', tryLearnMaterial);
 
   attachAutocomplete(inpCode, {
     getItems: () => getAllSuggestions().materials,
@@ -151,6 +190,8 @@ restoreDraft();
 initFormPage({
   validate: () => {
     let valid = true;
+    let hasBadQty = false;
+    let hasMissingText = false;
     const rows = Array.from(elTbody.querySelectorAll('tr'));
     let filledCount = 0;
 
@@ -169,14 +210,20 @@ initFormPage({
       [code, desc].forEach((inp) => {
         const empty = !inp.value.trim();
         inp.classList.toggle('is-invalid', empty);
-        if (empty) valid = false;
+        if (empty) {
+          valid = false;
+          hasMissingText = true;
+        }
       });
 
       const qtyRaw = qty.value.trim();
       const qtyInt = parseInt(qtyRaw, 10);
       const badQty = !/^\d+$/.test(qtyRaw) || !Number.isFinite(qtyInt) || qtyInt < 1;
       qty.classList.toggle('is-invalid', badQty);
-      if (badQty) valid = false;
+      if (badQty) {
+        valid = false;
+        hasBadQty = true;
+      }
     });
 
     if (filledCount === 0 && rows[0]) {
@@ -184,10 +231,17 @@ initFormPage({
       rows[0].querySelector('.mat-desc').classList.add('is-invalid');
       rows[0].querySelector('.mat-qty').classList.add('is-invalid');
       valid = false;
+      hasMissingText = true;
     }
 
     if (!valid) {
-      showToast('Preencha pelo menos um material (Código, Descrição e Quantidade).', 'error');
+      if (hasBadQty && !hasMissingText) {
+        showToast('A quantidade do item não pode estar zerada ou vazia.', 'error');
+      } else if (hasBadQty) {
+        showToast('A quantidade do item não pode estar zerada ou vazia. Preencha também Código e Descrição.', 'error');
+      } else {
+        showToast('Preencha pelo menos um material com Código, Descrição e Quantidade.', 'error');
+      }
     }
     return valid;
   },

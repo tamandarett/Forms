@@ -2,6 +2,8 @@ import { initFormPage, renderDocHeader, renderDocStamp } from '../form-base.js';
 import {
   getAllSuggestions,
   addSimpleSuggestion,
+  saveDriverVehicle,
+  getDriverVehicle,
   clearDraft,
 } from '../storage.js';
 import { attachAutocomplete } from '../autocomplete.js';
@@ -173,9 +175,17 @@ document.getElementById('btn-add-expense').addEventListener('click', () => {
 attachAutocomplete(elName, {
   getItems: () => getAllSuggestions().drivers,
   filterItem: (item, q) => !q || item.toLowerCase().includes(q),
-  renderItem: (item) => ({ title: item }),
+  renderItem: (item) => {
+    const v = getDriverVehicle(item);
+    return { title: item, subtitle: v ? `Veículo habitual: ${v}` : '' };
+  },
   onSelect: (item) => {
     elName.value = item;
+    const savedVehicle = getDriverVehicle(item);
+    if (savedVehicle) {
+      elVehicle.value = savedVehicle;
+      elVehicle.classList.remove('is-invalid');
+    }
   },
 });
 
@@ -207,13 +217,21 @@ initFormPage({
     });
     if (!valid) {
       showToast('Preencha Nome, Data, Veículo e Destino.', 'error');
+      return false;
     }
-    return valid;
+
+    const totals = recalculate();
+    if (totals.general <= 0) {
+      showToast('Para salvar, lance pelo menos uma despesa.', 'error');
+      return false;
+    }
+    return true;
   },
   onBeforeExport: () => {
     addSimpleSuggestion('drivers', elName.value);
     addSimpleSuggestion('vehicles', elVehicle.value);
     addSimpleSuggestion('destinations', elDest.value);
+    saveDriverVehicle(elName.value, elVehicle.value);
   },
   renderDocument: (store) => {
     const totals = recalculate();

@@ -53,22 +53,28 @@
         </div>
 
         <div class="field col-4">
-          <label for="pix-bank">Banco <span class="req">*</span></label>
-          <input type="text" id="pix-bank" class="input" placeholder="Ex.: Itaú, Bradesco, Banco do Brasil" />
+          <label for="pix-bank">Banco</label>
+          <input type="text" id="pix-bank" class="input" placeholder="Ex.: Itaú, Bradesco (opcional se houver PIX)" />
         </div>
 
         <div class="field col-4">
-          <label for="pix-agency">Agência <span class="req">*</span></label>
+          <label for="pix-agency">Agência</label>
           <input type="text" id="pix-agency" class="input" placeholder="Ex.: 4536" />
         </div>
 
         <div class="field col-4">
-          <label for="pix-account">Conta <span class="req">*</span></label>
+          <label for="pix-account">Conta</label>
           <input type="text" id="pix-account" class="input" placeholder="Ex.: 45876-9" />
         </div>
 
         <div class="field col-12">
-          <label for="pix-key">Chave PIX <span class="req">*</span></label>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <label for="pix-key">Chave PIX <span class="req">*</span></label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:500; cursor:pointer; color:var(--color-text-secondary);">
+              <input type="checkbox" id="pix-same-cnpj" style="accent-color:var(--color-primary); width:16px; height:16px;" />
+              Chave PIX é o mesmo CNPJ/CPF
+            </label>
+          </div>
           <input type="text" id="pix-key" class="input" placeholder="CNPJ, e-mail, telefone ou chave aleatória" />
         </div>
 

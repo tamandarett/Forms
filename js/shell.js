@@ -94,7 +94,7 @@ export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
     userInput.addEventListener('input', () => {
       const val = userInput.value.trim();
       if (val) {
-        saveResponsible(val);
+        saveResponsible(val, { recordSuggestion: false });
         if (typeof onSettingsUpdated === 'function') onSettingsUpdated();
       }
     });

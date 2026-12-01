@@ -2,6 +2,8 @@ import { initFormPage, renderDocStamp } from '../form-base.js';
 import {
   getAllSuggestions,
   addSimpleSuggestion,
+  saveProfessionalDefaults,
+  getProfessionalDefaults,
   clearDraft,
 } from '../storage.js';
 import { attachAutocomplete } from '../autocomplete.js';
@@ -108,9 +110,21 @@ function renderEditorCards() {
     attachAutocomplete(inpProf, {
       getItems: () => getAllSuggestions().professionals,
       filterItem: (item, q) => !q || item.toLowerCase().includes(q),
-      renderItem: (item) => ({ title: item }),
+      renderItem: (item) => {
+        const defs = getProfessionalDefaults(item);
+        const parts = [];
+        if (defs?.valor) parts.push(`Diária: ${defs.valor}`);
+        if (defs?.refeicao) parts.push(`Refeição: ${defs.refeicao}`);
+        return { title: item, subtitle: parts.join(' • ') };
+      },
+      showOnFocus: true,
       onSelect: (item) => {
         inpProf.value = item;
+        const defs = getProfessionalDefaults(item);
+        if (defs) {
+          if (defs.valor) inpVal.value = defs.valor;
+          if (defs.refeicao) inpRef.value = defs.refeicao;
+        }
         update();
       },
     });
@@ -150,7 +164,12 @@ initFormPage({
     const count = Number(elCount.value) || 6;
     for (let i = 0; i < count; i++) {
       const r = receipts[i];
-      if (r?.profissional?.trim()) addSimpleSuggestion('professionals', r.profissional);
+      if (r?.profissional?.trim()) {
+        addSimpleSuggestion('professionals', r.profissional);
+        if (r.valor?.trim() || r.refeicao?.trim()) {
+          saveProfessionalDefaults(r.profissional, r.valor, r.refeicao);
+        }
+      }
       if (r?.operador?.trim()) addSimpleSuggestion('operators', r.operador);
     }
   },

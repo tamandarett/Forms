@@ -3,7 +3,7 @@
  * Usa posicionamento fixed no body para não ser cortado por tabelas com overflow-x: auto.
  */
 
-export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, onSelect }) {
+export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, onSelect, showOnFocus = false }) {
   if (!inputEl) return;
 
   let listEl = null;
@@ -43,7 +43,7 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
 
   function render() {
     const query = inputEl.value.trim().toLowerCase();
-    if (!query) {
+    if (!query && !showOnFocus) {
       close();
       return;
     }
@@ -99,6 +99,9 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
     rows.forEach((r, i) => r.classList.toggle('is-active', i === activeIndex));
   }
 
+  if (showOnFocus) {
+    inputEl.addEventListener('focus', render);
+  }
   inputEl.addEventListener('input', render);
   inputEl.addEventListener('blur', () => {
     setTimeout(close, 150);

@@ -81,6 +81,9 @@ function createNfRow(data = {}) {
   });
 
   [nfInput, fornInput, ocInput].forEach((inp) => inp.addEventListener('input', persistDraft));
+  [nfInput, fornInput].forEach((inp) =>
+    inp.addEventListener('blur', () => checkDuplicateNfRow(tr))
+  );
   tr.querySelector('.nf-frete').addEventListener('change', persistDraft);
 
   tr.querySelector('.btn-del-row').addEventListener('click', () => {
@@ -199,14 +202,37 @@ function persistDraft() {
   });
 }
 
+function checkDuplicateNfRow(targetTr) {
+  const nf = targetTr.querySelector('.nf-num').value.trim().toLowerCase();
+  const forn = targetTr.querySelector('.nf-forn').value.trim().toLowerCase();
+  if (!nf || !forn) {
+    targetTr.style.backgroundColor = '';
+    return;
+  }
+  const rows = Array.from(elNfsTbody.querySelectorAll('tr'));
+  const hasDup = rows.some((r) => {
+    if (r === targetTr) return false;
+    return (
+      r.querySelector('.nf-num').value.trim().toLowerCase() === nf &&
+      r.querySelector('.nf-forn').value.trim().toLowerCase() === forn
+    );
+  });
+  targetTr.style.backgroundColor = hasDup ? '#FFFFF0' : '';
+  if (hasDup) {
+    showToast(`Atenção: a NF ${targetTr.querySelector('.nf-num').value.trim()} deste fornecedor já foi lançada acima.`, 'info');
+  }
+}
+
 function restoreDraft() {
   const draft = loadDraft(FORM_ID);
   elNfsTbody.innerHTML = '';
   elLancadasTbody.innerHTML = '';
   elBoletosTbody.innerHTML = '';
 
+  // Data sempre travada na data atual do preenchimento
+  elDate.value = todayISO();
+
   if (draft) {
-    elDate.value = draft.date || todayISO();
     const nfs = Array.isArray(draft.nfs) && draft.nfs.length ? draft.nfs : [{}, {}];
     nfs.forEach(createNfRow);
     while (elNfsTbody.children.length < 2) createNfRow();
@@ -221,7 +247,6 @@ function restoreDraft() {
       draft.boletos.forEach((r) => createSimpleSubRow(elBoletosTbody, r, 'Fornecedor / Descrição do Boleto'));
     }
   } else {
-    elDate.value = todayISO();
     createNfRow();
     createNfRow();
     toggleLancadas.checked = false;
@@ -230,7 +255,6 @@ function restoreDraft() {
   syncOptionalVisibility();
 }
 
-elDate.addEventListener('input', persistDraft);
 document.getElementById('btn-add-nf').addEventListener('click', () => {
   createNfRow();
   persistDraft();
@@ -269,9 +293,7 @@ function isNfRowEmpty(tr) {
 initFormPage({
   validate: () => {
     let valid = true;
-    const dateEmpty = !elDate.value;
-    elDate.classList.toggle('is-invalid', dateEmpty);
-    if (dateEmpty) valid = false;
+    if (!elDate.value) elDate.value = todayISO();
 
     const nfRows = Array.from(elNfsTbody.querySelectorAll('tr'));
     let filledCount = 0;

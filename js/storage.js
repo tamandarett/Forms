@@ -24,6 +24,8 @@ const DEFAULT_SUGGESTIONS = {
   vehicles: [],       // string[]
   destinations: [],   // string[]
   responsibles: [],   // string[]
+  driverVehicles: {},       // { [driverLower]: vehicle }
+  professionalDefaults: {}, // { [profLower]: { valor, refeicao } }
 };
 
 function safeGet(key) {
@@ -63,10 +65,10 @@ export function getSavedResponsible() {
   return safeGet(KEYS.RESPONSIBLE) || '';
 }
 
-export function saveResponsible(name) {
+export function saveResponsible(name, { recordSuggestion = true } = {}) {
   const clean = String(name || '').trim();
   safeSet(KEYS.RESPONSIBLE, clean);
-  if (clean) addSimpleSuggestion('responsibles', clean);
+  if (clean && recordSuggestion) addSimpleSuggestion('responsibles', clean);
 }
 
 export function getSavedCopies() {
@@ -214,6 +216,40 @@ export function removeSimpleSuggestion(listKey, index) {
 
 export function clearAllSuggestions() {
   saveAllSuggestions(structuredClone(DEFAULT_SUGGESTIONS));
+}
+
+export function saveDriverVehicle(driverName, vehicleName) {
+  const d = String(driverName || '').trim().toLowerCase();
+  const v = String(vehicleName || '').trim();
+  if (!d || !v) return;
+  const data = getAllSuggestions();
+  data.driverVehicles[d] = v;
+  saveAllSuggestions(data);
+}
+
+export function getDriverVehicle(driverName) {
+  const d = String(driverName || '').trim().toLowerCase();
+  if (!d) return '';
+  const data = getAllSuggestions();
+  return data.driverVehicles[d] || '';
+}
+
+export function saveProfessionalDefaults(profName, valor, refeicao) {
+  const p = String(profName || '').trim().toLowerCase();
+  if (!p) return;
+  const data = getAllSuggestions();
+  data.professionalDefaults[p] = {
+    valor: String(valor || '').trim(),
+    refeicao: String(refeicao || '').trim(),
+  };
+  saveAllSuggestions(data);
+}
+
+export function getProfessionalDefaults(profName) {
+  const p = String(profName || '').trim().toLowerCase();
+  if (!p) return null;
+  const data = getAllSuggestions();
+  return data.professionalDefaults[p] || null;
 }
 
 export function saveDraft(formId, draftObj) {
