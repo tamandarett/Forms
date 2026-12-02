@@ -265,6 +265,33 @@ export function disableBrowserAutofill(inputEl) {
 }
 
 /**
+ * Converte automaticamente todo texto digitado em <input type="text"> / <textarea> para MAIÚSCULAS
+ */
+export function enableGlobalUppercase() {
+  if (document.documentElement.dataset.uppercaseBound === '1') return;
+  document.documentElement.dataset.uppercaseBound = '1';
+
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+    if (el instanceof HTMLInputElement && el.type && el.type !== 'text' && el.type !== 'search') return;
+    if (el.readOnly || el.disabled) return;
+
+    const upper = el.value.toUpperCase();
+    if (el.value !== upper) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      el.value = upper;
+      try {
+        el.setSelectionRange(start, end);
+      } catch {
+        // ignora inputs sem suporte a selectionRange
+      }
+    }
+  });
+}
+
+/**
  * Garante que ao focar/clicar na última linha do tbody, uma nova linha seja adicionada
  */
 export function bindRowAutoExpand(tr, tbody, createRowFn) {

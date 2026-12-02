@@ -28,7 +28,7 @@ import {
   clearSavedDirectoryHandle,
 } from './pdf-export.js';
 import { attachAutocomplete } from './autocomplete.js';
-import { escapeHtml, showToast, showConfirmModal } from './utils.js';
+import { escapeHtml, showToast, showConfirmModal, enableGlobalUppercase } from './utils.js';
 
 export function getActiveStore() {
   const id = getSavedStoreId();
@@ -44,6 +44,7 @@ export function getActiveCopies() {
 }
 
 export function initShell({ basePath = '', onSettingsUpdated = null } = {}) {
+  enableGlobalUppercase();
   const headerEl = document.getElementById('app-header');
   if (headerEl) {
     headerEl.innerHTML = `

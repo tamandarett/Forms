@@ -243,7 +243,7 @@ initFormPage({
         </div>
         <div class="doc-transfer-dest-box">
           <span class="doc-transfer-dest-label">Enviar para (Destino)</span>
-          <span class="doc-transfer-dest-name">${escapeHtml(destStore ? destStore.fullName : '')}</span>
+          <span class="doc-transfer-dest-name">${escapeHtml(destStore ? destStore.shortName : '')}</span>
         </div>
       </div>
 
