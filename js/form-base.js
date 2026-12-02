@@ -50,6 +50,7 @@ export function initFormPage({
   getFilename,
   onClear,
   onBeforeExport,
+  allowMultipleCopies = true,
 }) {
   initShell({
     basePath: '../',
@@ -75,9 +76,9 @@ export function initFormPage({
   const btnReprint = document.getElementById('btn-reprint');
   const btnRedownload = document.getElementById('btn-redownload');
 
-  // Injeta seletor individual de cópias (1 ou 2) na barra de ações
+  // Injeta seletor individual de cópias (1 ou 2) na barra de ações quando permitido
   let copiesSelect = document.getElementById('form-copies-select');
-  if (!copiesSelect && btnPreview && btnPreview.parentElement) {
+  if (allowMultipleCopies && !copiesSelect && btnPreview && btnPreview.parentElement) {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'display:inline-flex; align-items:center; gap:6px; font-size:0.85rem;';
     wrap.innerHTML = `
@@ -115,7 +116,9 @@ export function initFormPage({
     const store = getActiveStore();
     if (!store) return;
     const singleHtml = renderDocument(store, getActiveResponsible());
-    const copies = copiesSelect ? Number(copiesSelect.value) : getActiveCopies();
+    const copies = allowMultipleCopies
+      ? (copiesSelect ? Number(copiesSelect.value) : getActiveCopies())
+      : 1;
 
     if (copies === 2) {
       printDocEl.innerHTML = `

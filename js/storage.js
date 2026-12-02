@@ -24,6 +24,7 @@ const DEFAULT_SUGGESTIONS = {
   vehicles: [],       // string[]
   destinations: [],   // string[]
   responsibles: [],   // string[]
+  transferDocs: [],   // string[]
   driverVehicles: {},       // { [driverLower]: vehicle }
   professionalDefaults: {}, // { [profLower]: { valor, refeicao } }
 };

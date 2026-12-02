@@ -59,4 +59,12 @@ export const FORMS_CATALOG = [
     href: 'forms/uso-loja.html',
     icon: 'package',
   },
+  {
+    id: 'transferencia-interna',
+    title: 'Relação de Transferência Interna',
+    category: 'Malote / Matriz',
+    description: 'Relação de documentos enviados via malote para redistribuição a outra unidade.',
+    href: 'forms/transferencia-interna.html',
+    icon: 'arrow-left-right',
+  },
 ];

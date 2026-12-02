@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relação de Transferência Interna — Tamandaré Tintas</title>
+  <link rel="icon" type="image/png" href="../Logo/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/theme.css" />
+  <link rel="stylesheet" href="../css/app.css" />
+  <link rel="stylesheet" href="../css/print.css" />
+</head>
+<body>
+  <header id="app-header" class="app-header no-print"></header>
+
+  <main class="main-container">
+    <div class="form-topbar no-print">
+      <a href="../index.html" class="back-link">&larr; Voltar para Central</a>
+      <span class="form-card-badge">Malote / Matriz</span>
+    </div>
+
+    <section class="panel no-print">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Relação de Transferência Interna</h1>
+          <p class="panel-subtitle">Relacione os documentos que serão enviados no malote para redistribuição a outra loja pela matriz.</p>
+        </div>
+      </div>
+
+      <div id="form-meta-strip" class="form-meta-strip"></div>
+
+      <div class="form-grid" style="margin-bottom:20px;">
+        <div class="field col-8 highlight-field">
+          <label for="transf-dest">Loja de Destino <span class="req">*</span></label>
+          <select id="transf-dest" class="select" style="background:#FFFFFF;">
+            <option value="">Selecione a loja de destino...</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
+        <strong>Documentos Transferidos</strong>
+        <button type="button" id="btn-add-doc" class="btn btn-secondary btn-sm">+ Adicionar Documento</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:190px;">Tipo de Documento</th>
+              <th>Dados do Documento</th>
+              <th style="width:46px;"></th>
+            </tr>
+          </thead>
+          <tbody id="transf-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="actions-bar no-print">
+      <button type="button" id="btn-clear" class="btn btn-ghost">Limpar formulário</button>
+      <div class="actions-group">
+        <button type="button" id="btn-redownload" class="btn btn-secondary hidden">Baixar PDF novamente</button>
+        <button type="button" id="btn-reprint" class="btn btn-secondary hidden">Imprimir novamente</button>
+        <button type="button" id="btn-preview" class="btn btn-secondary">Visualizar Documento</button>
+        <button type="button" id="btn-finalize" class="btn btn-primary">Finalizar e Imprimir</button>
+      </div>
+    </div>
+
+    <section id="preview-wrapper" class="preview-wrapper hidden">
+      <div class="preview-toolbar no-print">
+        <strong>Pré-visualização do Documento</strong>
+        <span class="field-hint">Confira o destino e os documentos antes de imprimir.</span>
+      </div>
+      <div class="preview-sheet-container">
+        <div id="print-document" class="print-sheet"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/vendor/html2canvas.min.js"></script>
+  <script src="../js/vendor/jspdf.umd.min.js"></script>
+  <script type="module" src="../js/forms/transferencia-interna.js"></script>
+</body>
+</html>

@@ -204,6 +204,7 @@ function ensureSettingsModal() {
               <option value="drivers">Motoristas / Viajantes</option>
               <option value="vehicles">Veículos</option>
               <option value="destinations">Destinos</option>
+              <option value="transferDocs">Documentos de Transferência</option>
             </select>
             <button type="button" class="btn btn-danger-ghost btn-sm" id="cfg-btn-clear-all-sug">Limpar tudo</button>
           </div>
