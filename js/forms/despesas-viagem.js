@@ -13,10 +13,11 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  formatDateFile,
   attachCurrencyMask,
   bindRowAutoExpand,
   showToast,
-  sanitizeFilenamePart,
+  cleanFilenamePart,
 } from '../utils.js';
 
 const FORM_ID = 'despesas-viagem';
@@ -319,19 +320,15 @@ initFormPage({
         </tr>
       </table>
 
-      <div class="doc-signature-row">
-        <div class="doc-signature-block">
-          <div class="doc-signature-line">Assinatura do Responsável / Viajante</div>
-        </div>
-      </div>
-
       ${renderDocStamp()}
     `;
   },
-  getFilename: (store) => {
-    const datePart = elDate.value || todayISO();
-    const namePart = sanitizeFilenamePart(elName.value) || 'Viagem';
-    return `Despesas_Viagem_${store.slug}_${datePart}_${namePart}.pdf`;
+  getFilename: () => {
+    const datePart = formatDateFile(elDate.value || todayISO());
+    const namePart = cleanFilenamePart(elName.value, 30) || 'Viagem';
+    const destPart = cleanFilenamePart(elDest.value, 25);
+    const parts = ['Despesas de Viagem', namePart, destPart, datePart].filter(Boolean);
+    return `${parts.join(' - ')}.pdf`;
   },
   onClear: () => {
     clearDraft(FORM_ID);

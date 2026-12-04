@@ -11,13 +11,14 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  formatDateFile,
   addBusinessDays,
   maskCpfCnpj,
   isValidCpfCnpj,
   attachCurrencyMask,
   disableBrowserAutofill,
   showToast,
-  sanitizeFilenamePart,
+  cleanFilenamePart,
 } from '../utils.js';
 
 const FORM_ID = 'pagamento-pix';
@@ -230,10 +231,12 @@ initFormPage({
       ${renderDocStamp()}
     `;
   },
-  getFilename: (store) => {
-    const datePart = elReceiptDate.value || todayISO();
-    const nfPart = sanitizeFilenamePart(elNf.value) || 'NF';
-    return `Pagamento_PIX_${store.slug}_${datePart}_${nfPart}.pdf`;
+  getFilename: () => {
+    const datePart = formatDateFile(elReceiptDate.value || todayISO());
+    const fornPart = cleanFilenamePart(elSupplier.value, 30);
+    const nfPart = cleanFilenamePart(elNf.value, 20);
+    const parts = ['Pagamento PIX', fornPart, nfPart ? `NF ${nfPart}` : '', datePart].filter(Boolean);
+    return `${parts.join(' - ')}.pdf`;
   },
   onClear: () => {
     clearDraft(FORM_ID);

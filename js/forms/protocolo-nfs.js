@@ -13,6 +13,7 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  formatDateFile,
   attachCurrencyMask,
   disableBrowserAutofill,
   bindRowAutoExpand,
@@ -492,7 +493,7 @@ initFormPage({
       ${renderDocStamp()}
     `;
   },
-  getFilename: (store) => `Protocolo_NFs_${store.slug}_${elDate.value || todayISO()}.pdf`,
+  getFilename: () => `Protocolo NFs Entrada - ${formatDateFile(elDate.value || todayISO())}.pdf`,
   onClear: () => {
     clearDraft(FORM_ID);
     elDate.value = todayISO();

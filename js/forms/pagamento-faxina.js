@@ -13,7 +13,9 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  formatDateFile,
   attachCurrencyMask,
+  cleanFilenamePart,
   showToast,
 } from '../utils.js';
 
@@ -230,7 +232,11 @@ initFormPage({
       ${renderDocStamp()}
     `;
   },
-  getFilename: (store) => `Pagamento_Diarista_${store.slug}_${todayISO()}.pdf`,
+  getFilename: () => {
+    const profPart = cleanFilenamePart(receipts[0]?.profissional, 30);
+    const parts = ['Pagamento Diarista', profPart, formatDateFile(todayISO())].filter(Boolean);
+    return `${parts.join(' - ')}.pdf`;
+  },
   onClear: () => {
     clearDraft(FORM_ID);
     elCount.value = '6';

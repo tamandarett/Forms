@@ -10,9 +10,9 @@ import {
 import { attachAutocomplete } from '../autocomplete.js';
 import {
   escapeHtml,
-  parseNumber,
   todayISO,
   formatDateBR,
+  formatDateFile,
   disableBrowserAutofill,
   bindRowAutoExpand,
   showToast,
@@ -290,7 +290,7 @@ initFormPage({
       ${renderDocStamp()}
     `;
   },
-  getFilename: (store) => `Materiais_Uso_Loja_${store.slug}_${todayISO()}.pdf`,
+  getFilename: () => `Materiais de Uso Loja - ${formatDateFile(todayISO())}.pdf`,
   onClear: () => {
     clearDraft(FORM_ID);
     elTbody.innerHTML = '';

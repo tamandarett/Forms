@@ -13,6 +13,7 @@ import {
   parseNumber,
   todayISO,
   formatDateBR,
+  formatDateFile,
   attachCurrencyMask,
   disableBrowserAutofill,
   bindRowAutoExpand,
@@ -260,24 +261,13 @@ initFormPage({
         </tbody>
       </table>
 
-      <div class="doc-transfer-receipt">
-        <div>
-          <strong>Recebido por:</strong>
-          <span class="doc-blank-name"></span>
-        </div>
-        <div>
-          <strong>Data:</strong>
-          <span class="doc-blank-date"></span>
-        </div>
-      </div>
-
       ${renderDocStamp()}
     `;
   },
-  getFilename: (store) => {
+  getFilename: () => {
     const destStore = getStoreById(elDest.value);
-    const destSlug = destStore ? destStore.slug : 'Destino';
-    return `Transferencia_Interna_${store.slug}_para_${destSlug}_${todayISO()}.pdf`;
+    const destName = destStore ? destStore.shortName.toUpperCase() : 'DESTINO';
+    return `Relacao de Transferencia Interna - ${destName} - ${formatDateFile(todayISO())}.pdf`;
   },
   onClear: () => {
     elDest.value = '';

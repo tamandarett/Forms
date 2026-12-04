@@ -328,6 +328,19 @@ export function sanitizeFilenamePart(str) {
     .slice(0, 40);
 }
 
+export function cleanFilenamePart(str, maxLen = 40) {
+  return String(str || '')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function formatDateFile(isoDate) {
+  const br = formatDateBR(isoDate || todayISO());
+  return br.replace(/\//g, '-');
+}
+
 /**
  * Pop-up moderno de confirmação (substitui window.confirm)
  */
