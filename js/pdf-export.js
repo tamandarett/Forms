@@ -37,6 +37,8 @@ export async function getSavedDirectoryHandle() {
     const db = await openDB();
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
       const req = tx.objectStore(IDB_STORE).get(DIR_HANDLE_KEY);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
@@ -50,6 +52,8 @@ export async function saveDirectoryHandle(handle) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => db.close();
     const req = tx.objectStore(IDB_STORE).put(handle, DIR_HANDLE_KEY);
     req.onsuccess = () => resolve(true);
     req.onerror = () => reject(req.error);
@@ -61,6 +65,8 @@ export async function clearSavedDirectoryHandle() {
     const db = await openDB();
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
       const req = tx.objectStore(IDB_STORE).delete(DIR_HANDLE_KEY);
       req.onsuccess = () => resolve(true);
       req.onerror = () => reject(req.error);
@@ -297,6 +303,9 @@ export async function exportPdfDocument(element, filename, { openPrint = true } 
           showToast(`PDF salvo na pasta "${dirHandle.name}": ${filename}`, 'success');
         }
       } catch (err) {
+        if (err && err.name === 'NotFoundError') {
+          await clearSavedDirectoryHandle();
+        }
         console.warn('Falha ao salvar na pasta autorizada, usando download:', err);
       }
     }

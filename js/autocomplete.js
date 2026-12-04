@@ -16,12 +16,24 @@ export function attachAutocomplete(inputEl, { getItems, filterItem, renderItem, 
       return;
     }
     const rect = inputEl.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      close();
+      return;
+    }
     listEl.style.position = 'fixed';
-    listEl.style.left = `${rect.left}px`;
-    listEl.style.top = `${rect.bottom + 4}px`;
+    listEl.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 220) - 8))}px`;
     listEl.style.width = `${Math.max(rect.width, 220)}px`;
     listEl.style.right = 'auto';
     listEl.style.marginTop = '0';
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    if (spaceBelow < 190 && rect.top > 210) {
+      listEl.style.top = 'auto';
+      listEl.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+    } else {
+      listEl.style.bottom = 'auto';
+      listEl.style.top = `${rect.bottom + 4}px`;
+    }
   }
 
   function close() {

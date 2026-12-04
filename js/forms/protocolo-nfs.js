@@ -96,10 +96,13 @@ function createNfRow(data = {}) {
       tr.querySelector('.nf-frete').checked = false;
       ocInput.value = '';
       valInput.value = '';
+      [nfInput, fornInput, valInput].forEach((inp) => inp.classList.remove('is-invalid'));
+      refreshDuplicateHighlights();
       persistDraft();
       return;
     }
     tr.remove();
+    refreshDuplicateHighlights();
     persistDraft();
   });
 
@@ -203,23 +206,28 @@ function persistDraft() {
   });
 }
 
-function checkDuplicateNfRow(targetTr) {
-  const nf = targetTr.querySelector('.nf-num').value.trim().toLowerCase();
-  const forn = targetTr.querySelector('.nf-forn').value.trim().toLowerCase();
-  if (!nf || !forn) {
-    targetTr.style.backgroundColor = '';
-    return;
-  }
+function refreshDuplicateHighlights() {
   const rows = Array.from(elNfsTbody.querySelectorAll('tr'));
-  const hasDup = rows.some((r) => {
-    if (r === targetTr) return false;
-    return (
-      r.querySelector('.nf-num').value.trim().toLowerCase() === nf &&
-      r.querySelector('.nf-forn').value.trim().toLowerCase() === forn
-    );
+  const counts = new Map();
+  rows.forEach((r) => {
+    const nf = r.querySelector('.nf-num').value.trim().toLowerCase();
+    const forn = r.querySelector('.nf-forn').value.trim().toLowerCase();
+    if (nf && forn) {
+      const key = `${nf}||${forn}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
   });
-  targetTr.style.backgroundColor = hasDup ? '#FFFFF0' : '';
-  if (hasDup) {
+  rows.forEach((r) => {
+    const nf = r.querySelector('.nf-num').value.trim().toLowerCase();
+    const forn = r.querySelector('.nf-forn').value.trim().toLowerCase();
+    const isDup = Boolean(nf && forn && (counts.get(`${nf}||${forn}`) || 0) > 1);
+    r.style.backgroundColor = isDup ? '#FFFFF0' : '';
+  });
+}
+
+function checkDuplicateNfRow(targetTr) {
+  refreshDuplicateHighlights();
+  if (targetTr.style.backgroundColor) {
     showToast(`Atenção: a NF ${targetTr.querySelector('.nf-num').value.trim()} deste fornecedor já foi lançada acima.`, 'info');
   }
 }

@@ -224,6 +224,8 @@ function ensureSettingsModal() {
   document.body.appendChild(backdrop);
 }
 
+let activeSettingsKeyHandler = null;
+
 export async function openSettingsModal({ mandatory = false, onSaved = null } = {}) {
   const backdrop = document.getElementById('settings-modal-backdrop');
   const welcomeBanner = document.getElementById('settings-welcome-banner');
@@ -351,6 +353,11 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
     }
   };
 
+  if (activeSettingsKeyHandler) {
+    document.removeEventListener('keydown', activeSettingsKeyHandler);
+    activeSettingsKeyHandler = null;
+  }
+
   function onKeyDown(e) {
     if (e.key === 'Escape' && !mandatory) {
       close();
@@ -359,9 +366,11 @@ export async function openSettingsModal({ mandatory = false, onSaved = null } = 
 
   function close() {
     document.removeEventListener('keydown', onKeyDown);
+    if (activeSettingsKeyHandler === onKeyDown) activeSettingsKeyHandler = null;
     backdrop.classList.add('hidden');
   }
 
+  activeSettingsKeyHandler = onKeyDown;
   document.addEventListener('keydown', onKeyDown);
   backdrop.onclick = (e) => {
     if (e.target === backdrop && !mandatory) {

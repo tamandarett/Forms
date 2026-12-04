@@ -292,10 +292,11 @@ export function enableGlobalUppercase() {
 }
 
 /**
- * Garante que ao focar/clicar na última linha do tbody, uma nova linha seja adicionada
+ * Garante que ao focar/clicar em um campo da última linha do tbody, uma nova linha seja adicionada
  */
 export function bindRowAutoExpand(tr, tbody, createRowFn) {
-  tr.addEventListener('focusin', () => {
+  tr.addEventListener('focusin', (e) => {
+    if (e.target instanceof Element && e.target.closest('button')) return;
     if (tr === tbody.lastElementChild) {
       createRowFn();
     }

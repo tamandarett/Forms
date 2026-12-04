@@ -51,6 +51,8 @@ function updateDueDateDisplay() {
 function checkReceiptDateWarning() {
   const val = elReceiptDate.value;
   if (!val) return;
+  const year = Number(val.split('-')[0]);
+  if (!year || year < 2000) return;
   const today = todayISO();
   if (val > today) {
     showToast('Atenção: a data de recebimento da NF está no futuro.', 'info');
@@ -65,10 +67,8 @@ function checkReceiptDateWarning() {
 elReceiptDate.value = todayISO();
 updateDueDateDisplay();
 
-elReceiptDate.addEventListener('input', () => {
-  updateDueDateDisplay();
-  checkReceiptDateWarning();
-});
+elReceiptDate.addEventListener('input', updateDueDateDisplay);
+elReceiptDate.addEventListener('change', checkReceiptDateWarning);
 
 elCnpj.addEventListener('input', () => {
   elCnpj.value = maskCpfCnpj(elCnpj.value);
@@ -100,32 +100,45 @@ attachAutocomplete(elSupplier, {
     subtitle: [s.cnpj, s.banco ? `Banco: ${s.banco}` : '', s.chavePix ? `PIX: ${s.chavePix}` : ''].filter(Boolean).join(' • '),
   }),
   onSelect: (s) => {
-    // Preenche apenas dados do fornecedor; nunca preenche Nº NF nem Valor
+    // Sobrescreve todos os dados cadastrais do fornecedor selecionado; nunca altera Nº NF nem Valor
     elSupplier.value = s.nome || '';
-    if (s.cnpj) elCnpj.value = s.cnpj;
-    if (s.banco) elBank.value = s.banco;
-    if (s.agencia) elAgency.value = s.agencia;
-    if (s.conta) elAccount.value = s.conta;
-    if (s.chavePix) elKey.value = s.chavePix;
+    elCnpj.value = s.cnpj || '';
+    elBank.value = s.banco || '';
+    elAgency.value = s.agencia || '';
+    elAccount.value = s.conta || '';
+    elKey.value = s.chavePix || '';
+    if (elSameCnpj) {
+      elSameCnpj.checked = Boolean(s.cnpj && s.chavePix && s.cnpj === s.chavePix);
+    }
+    [elSupplier, elCnpj, elBank, elAgency, elAccount, elKey].forEach((el) =>
+      el.classList.remove('is-invalid')
+    );
   },
 });
 
 initFormPage({
   validate: () => {
     const hasPixKey = Boolean(elKey.value.trim());
+    const hasBankData = Boolean(
+      elBank.value.trim() || elAgency.value.trim() || elAccount.value.trim()
+    );
+
     const required = [
       elReceiptDate,
       elSupplier,
       elCnpj,
-      elKey,
       elNf,
       elValue,
     ];
 
-    if (!hasPixKey) {
+    if (!hasPixKey && !hasBankData) {
+      required.push(elKey);
+      [elBank, elAgency, elAccount].forEach((el) => el.classList.remove('is-invalid'));
+    } else if (!hasPixKey && hasBankData) {
+      elKey.classList.remove('is-invalid');
       required.push(elBank, elAgency, elAccount);
     } else {
-      [elBank, elAgency, elAccount].forEach((el) => el.classList.remove('is-invalid'));
+      [elKey, elBank, elAgency, elAccount].forEach((el) => el.classList.remove('is-invalid'));
     }
 
     let valid = true;
@@ -147,7 +160,11 @@ initFormPage({
     }
 
     if (!valid) {
-      showToast('Preencha todos os campos obrigatórios corretamente.', 'error');
+      if (!hasPixKey && !hasBankData) {
+        showToast('Informe a Chave PIX ou preencha os Dados Bancários (Banco, Agência e Conta).', 'error');
+      } else {
+        showToast('Preencha todos os campos obrigatórios corretamente.', 'error');
+      }
     }
     return valid;
   },
@@ -164,6 +181,45 @@ initFormPage({
   renderDocument: (store) => {
     const dueISO = getDueDateISO();
     const numericVal = parseNumber(elValue.value);
+    const bank = elBank.value.trim();
+    const agency = elAgency.value.trim();
+    const account = elAccount.value.trim();
+    const pixKey = elKey.value.trim();
+
+    const hasBankData = Boolean(bank || agency || account);
+    const hasPixKey = Boolean(pixKey);
+
+    const bankHighlightClass = !hasPixKey && hasBankData ? 'class="doc-pix-highlight"' : '';
+
+    const bankSection = hasBankData
+      ? `
+      <table class="doc-grid">
+        <tr>
+          <th style="width:40%;">Banco</th>
+          <th style="width:30%;">Agência</th>
+          <th style="width:30%;">Conta</th>
+        </tr>
+        <tr>
+          <td ${bankHighlightClass}>${escapeHtml(bank || '—')}</td>
+          <td ${bankHighlightClass}>${escapeHtml(agency || '—')}</td>
+          <td ${bankHighlightClass}>${escapeHtml(account || '—')}</td>
+        </tr>
+      </table>
+      `
+      : '';
+
+    const pixSection = hasPixKey
+      ? `
+      <table class="doc-grid">
+        <tr>
+          <th>Chave PIX</th>
+        </tr>
+        <tr>
+          <td class="doc-pix-highlight">${escapeHtml(pixKey)}</td>
+        </tr>
+      </table>
+      `
+      : '';
 
     return `
       ${renderDocHeader({
@@ -182,31 +238,12 @@ initFormPage({
         <tr>
           <td>${escapeHtml(elSupplier.value.trim())}</td>
           <td>${escapeHtml(elCnpj.value.trim())}</td>
-          <td><strong>${escapeHtml(formatDateBR(dueISO))}</strong></td>
+          <td class="doc-pix-highlight">${escapeHtml(formatDateBR(dueISO))}</td>
         </tr>
       </table>
 
-      <table class="doc-grid">
-        <tr>
-          <th style="width:40%;">Banco</th>
-          <th style="width:30%;">Agência</th>
-          <th style="width:30%;">Conta</th>
-        </tr>
-        <tr>
-          <td>${escapeHtml(elBank.value.trim() || '—')}</td>
-          <td>${escapeHtml(elAgency.value.trim() || '—')}</td>
-          <td>${escapeHtml(elAccount.value.trim() || '—')}</td>
-        </tr>
-      </table>
-
-      <table class="doc-grid">
-        <tr>
-          <th>Chave PIX</th>
-        </tr>
-        <tr>
-          <td class="doc-pix-highlight">${escapeHtml(elKey.value.trim())}</td>
-        </tr>
-      </table>
+      ${bankSection}
+      ${pixSection}
 
       <table class="doc-grid">
         <tr>

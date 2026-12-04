@@ -90,13 +90,23 @@ export function markGuideSeen() {
 }
 
 export function getAllSuggestions() {
+  const base = structuredClone(DEFAULT_SUGGESTIONS);
   const raw = safeGet(KEYS.SUGGESTIONS);
-  if (!raw) return structuredClone(DEFAULT_SUGGESTIONS);
+  if (!raw) return base;
   try {
     const parsed = JSON.parse(raw);
-    return { ...structuredClone(DEFAULT_SUGGESTIONS), ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+    if (!parsed || typeof parsed !== 'object') return base;
+
+    for (const key of Object.keys(base)) {
+      if (Array.isArray(base[key])) {
+        if (Array.isArray(parsed[key])) base[key] = parsed[key];
+      } else if (parsed[key] && typeof parsed[key] === 'object' && !Array.isArray(parsed[key])) {
+        base[key] = parsed[key];
+      }
+    }
+    return base;
   } catch {
-    return structuredClone(DEFAULT_SUGGESTIONS);
+    return base;
   }
 }
 
@@ -211,7 +221,15 @@ export function addSimpleSuggestion(listKey, value) {
 export function removeSimpleSuggestion(listKey, index) {
   const data = getAllSuggestions();
   if (!Array.isArray(data[listKey])) return;
-  data[listKey].splice(index, 1);
+  const [removed] = data[listKey].splice(index, 1);
+  if (removed) {
+    const norm = String(removed).trim().toLowerCase();
+    if (listKey === 'drivers' && data.driverVehicles) {
+      delete data.driverVehicles[norm];
+    } else if (listKey === 'professionals' && data.professionalDefaults) {
+      delete data.professionalDefaults[norm];
+    }
+  }
   saveAllSuggestions(data);
 }
 

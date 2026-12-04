@@ -124,8 +124,8 @@ function renderEditorCards() {
         inpProf.value = item;
         const defs = getProfessionalDefaults(item);
         if (defs) {
-          if (defs.valor) inpVal.value = defs.valor;
-          if (defs.refeicao) inpRef.value = defs.refeicao;
+          inpVal.value = defs.valor || '';
+          inpRef.value = defs.refeicao || '';
         }
         update();
       },
@@ -161,6 +161,7 @@ elCount.value = '6';
 renderEditorCards();
 
 initFormPage({
+  allowMultipleCopies: false,
   validate: () => true, // Nenhum campo obrigatório
   onBeforeExport: () => {
     const count = Number(elCount.value) || 6;

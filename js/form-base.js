@@ -52,10 +52,14 @@ export function initFormPage({
   onBeforeExport,
   allowMultipleCopies = true,
 }) {
+  let copiesSelect = document.getElementById('form-copies-select');
+  let isExporting = false;
+
   initShell({
     basePath: '../',
     onSettingsUpdated: () => {
       updateFormMetaStrip();
+      if (copiesSelect) copiesSelect.value = String(getActiveCopies());
       if (typeof onStoreChange === 'function') onStoreChange(getActiveStore());
       if (!previewWrapper.classList.contains('hidden')) {
         refreshPreview();
@@ -72,12 +76,10 @@ export function initFormPage({
   const printDocEl = document.getElementById('print-document');
   const btnPreview = document.getElementById('btn-preview');
   const btnFinalize = document.getElementById('btn-finalize');
-  const btnClear = document.getElementById('btn-clear');
   const btnReprint = document.getElementById('btn-reprint');
   const btnRedownload = document.getElementById('btn-redownload');
 
   // Injeta seletor individual de cópias (1 ou 2) na barra de ações quando permitido
-  let copiesSelect = document.getElementById('form-copies-select');
   if (allowMultipleCopies && !copiesSelect && btnPreview && btnPreview.parentElement) {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'display:inline-flex; align-items:center; gap:6px; font-size:0.85rem;';
@@ -150,6 +152,7 @@ export function initFormPage({
   }
 
   async function runExport({ openPrint }) {
+    if (isExporting) return;
     if (!ensureReady()) return;
     if (typeof validate === 'function' && !validate()) return;
 
@@ -161,13 +164,17 @@ export function initFormPage({
     previewWrapper.classList.remove('hidden');
 
     const filename = getFilename(getActiveStore());
-    btnFinalize.disabled = true;
+    isExporting = true;
+    if (btnFinalize) btnFinalize.disabled = true;
+    if (btnRedownload) btnRedownload.disabled = true;
     try {
       await exportPdfDocument(printDocEl, filename, { openPrint });
       if (btnReprint) btnReprint.classList.remove('hidden');
       if (btnRedownload) btnRedownload.classList.remove('hidden');
     } finally {
-      btnFinalize.disabled = false;
+      isExporting = false;
+      if (btnFinalize) btnFinalize.disabled = false;
+      if (btnRedownload) btnRedownload.disabled = false;
     }
   }
 

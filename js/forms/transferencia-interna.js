@@ -143,7 +143,8 @@ function createDocRow(data = {}) {
 
   tr.querySelector('.btn-del-row').addEventListener('click', () => {
     if (elTbody.children.length <= 2) {
-      renderRowFields(fieldsCell, typeSelect.value, {});
+      typeSelect.value = 'Nota Fiscal';
+      renderRowFields(fieldsCell, 'Nota Fiscal', {});
       return;
     }
     tr.remove();
