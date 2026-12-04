@@ -10,6 +10,7 @@ const KEYS = {
   STORE_ID: 'tt_store_id',
   RESPONSIBLE: 'tt_responsible_name',
   COPIES: 'tt_print_copies',
+  FAXINA_COUNT: 'tt_faxina_count',
   GUIDE_SEEN: 'tt_onboarding_seen',
   SUGGESTIONS: 'tt_suggestions_v1',
   DRAFT_PREFIX: 'tt_draft_',
@@ -79,6 +80,17 @@ export function getSavedCopies() {
 
 export function saveCopies(count) {
   safeSet(KEYS.COPIES, Number(count) === 2 ? '2' : '1');
+}
+
+export function getSavedFaxinaCount() {
+  const n = parseInt(safeGet(KEYS.FAXINA_COUNT) || '', 10);
+  return Number.isFinite(n) && n >= 1 && n <= 6 ? n : 1;
+}
+
+export function saveFaxinaCount(count) {
+  const n = parseInt(count, 10);
+  const valid = Number.isFinite(n) && n >= 1 && n <= 6 ? n : 1;
+  safeSet(KEYS.FAXINA_COUNT, String(valid));
 }
 
 export function hasSeenGuide() {

@@ -4,6 +4,8 @@ import {
   addSimpleSuggestion,
   saveProfessionalDefaults,
   getProfessionalDefaults,
+  getSavedFaxinaCount,
+  saveFaxinaCount,
   clearDraft,
 } from '../storage.js';
 import { attachAutocomplete } from '../autocomplete.js';
@@ -46,7 +48,10 @@ function calcTotal(rec) {
 }
 
 function renderEditorCards() {
-  const count = Number(elCount.value) || 6;
+  const count = Number(elCount.value) || 1;
+  if (btnReplicate) {
+    btnReplicate.classList.toggle('hidden', count <= 1);
+  }
   while (receipts.length < count) receipts.push(emptyReceipt());
 
   elContainer.innerHTML = '';
@@ -145,11 +150,14 @@ function renderEditorCards() {
   }
 }
 
-elCount.addEventListener('change', renderEditorCards);
+elCount.addEventListener('change', () => {
+  saveFaxinaCount(elCount.value);
+  renderEditorCards();
+});
 
 btnReplicate.addEventListener('click', () => {
   const first = receipts[0] || emptyReceipt();
-  const count = Number(elCount.value) || 6;
+  const count = Number(elCount.value) || 1;
   for (let i = 1; i < count; i++) {
     receipts[i] = { ...first };
   }
@@ -157,14 +165,14 @@ btnReplicate.addEventListener('click', () => {
   showToast('Dados do Recibo #1 replicados para todos os recibos da folha.', 'success');
 });
 
-elCount.value = '6';
+elCount.value = String(getSavedFaxinaCount());
 renderEditorCards();
 
 initFormPage({
   allowMultipleCopies: false,
   validate: () => true, // Nenhum campo obrigatório
   onBeforeExport: () => {
-    const count = Number(elCount.value) || 6;
+    const count = Number(elCount.value) || 1;
     for (let i = 0; i < count; i++) {
       const r = receipts[i];
       if (r?.profissional?.trim()) {
@@ -177,7 +185,7 @@ initFormPage({
     }
   },
   renderDocument: (store) => {
-    const count = Number(elCount.value) || 6;
+    const count = Number(elCount.value) || 1;
     const blocks = [];
 
     for (let i = 0; i < count; i++) {
@@ -240,7 +248,7 @@ initFormPage({
   },
   onClear: () => {
     clearDraft(FORM_ID);
-    elCount.value = '6';
+    elCount.value = String(getSavedFaxinaCount());
     receipts = Array.from({ length: 6 }, emptyReceipt);
     renderEditorCards();
   },
